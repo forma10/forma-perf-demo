@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d0d0d">
+<title>FORMA — تحليل الأداء</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Lalezar&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:#0d0d0d;color:#e9e9ec;font-family:Cairo,system-ui,sans-serif}
+body{min-height:100vh;padding-bottom:28px}
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;padding:12px 14px;background:rgba(13,13,13,.94);backdrop-filter:blur(8px);border-bottom:1px solid #262626}
+html.sa .top{padding-top:calc(12px + env(safe-area-inset-top,0px))}
+.top>div{order:1;flex:1;min-width:0}
+.top{padding-inline-start:64px}
+.top h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .bk{order:2}
+html.sa .top .bk{min-height:38px}
+.top .bk{display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:12px;border:1px solid #3a3a3a;background:#161616;color:#fff;font-size:20px;line-height:1;cursor:pointer;padding:0}
+.top h1{font-size:17px;margin:0;font-weight:700;color:#fff}
+.top .sub{font-size:11px;color:#8f8f96;margin-top:2px}
+.wrap{padding:14px 14px 0}
+.card{background:#141414;border:1px solid #323232;border-radius:18px;padding:16px;margin-bottom:14px}
+.card h2{font-size:15px;margin:0 0 10px;color:#fff;font-weight:700}
+.note{color:#a9a9b0;font-size:12.5px;line-height:1.7;margin:0}
+.lead{font-size:13px;color:#b9b9c0;line-height:1.8;margin:0 0 14px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;border-radius:14px;padding:14px;font-family:Cairo,sans-serif;font-size:15px;font-weight:700;color:#0d0d0d;background:linear-gradient(90deg,#9a9ba4,#e6e6ea 50%,#b9bac3);cursor:pointer}
+.btn.ghost{background:#1d1d1d;color:#e9e9ec;border:1px solid #3a3a3a}
+.btn:disabled{opacity:.55}
+.srch{display:flex;align-items:center;gap:8px;background:#141414;border:1px solid #404040;border-radius:14px;padding:10px 12px;margin-bottom:12px}
+.srch input{flex:1;background:transparent;border:0;outline:0;color:#fff;font-family:Cairo,sans-serif;font-size:14px}
+.srch input::placeholder{color:#7c7c84}
+.grp{margin-bottom:14px}
+.grp .gh{font-size:12px;color:#8f8f96;margin:0 2px 8px;display:flex;align-items:center;gap:6px}
+.grp .gh b{color:#d8d8de;font-size:12.5px;font-weight:700}
+.exs{display:flex;flex-wrap:wrap;gap:8px}
+.ex{background:#181818;border:1px solid #333;border-radius:12px;padding:9px 12px;font-size:13px;color:#e4e4e8;font-family:Cairo,sans-serif;cursor:pointer;display:flex;align-items:center;gap:6px}
+.ex.on{border-color:#c8c9d1;background:#232323;color:#fff}
+.ex .dot{width:6px;height:6px;border-radius:50%;background:#9a9ba4}
+.ex.na{color:#6f6f76;border-style:dashed}
+.ex.na .dot{background:#4a4a4a}
+.pill{display:inline-flex;align-items:center;gap:6px;background:#1d1d1d;border:1px solid #3a3a3a;border-radius:999px;padding:6px 12px;font-size:12px;color:#cfcfd6}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 2px}
+.tips{list-style:none;margin:10px 0 0;padding:0}
+.tips li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #242424;font-size:13px;color:#dcdce2;line-height:1.6}
+.tips li:last-child{border-bottom:0}
+.tips .n{flex:0 0 22px;height:22px;border-radius:50%;background:#262626;border:1px solid #3d3d3d;color:#e8e8ee;font-size:11px;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.pbar{height:8px;background:#1b1b1b;border:1px solid #2f2f2f;border-radius:99px;overflow:hidden}
+.pbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#9a9ba4,#e8e8ee);transition:width .25s}
+.plabel{font-size:12.5px;color:#b3b3ba;margin-top:10px;text-align:center}
+.score{display:flex;align-items:center;gap:16px}
+.ring{position:relative;width:104px;height:104px;flex:0 0 104px}
+.ring svg{transform:rotate(-90deg)}
+.ring .num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:900;color:#fff;font-family:Lalezar,Cairo,sans-serif}
+.score .verdict b{display:block;font-size:19px;color:#fff;margin-bottom:4px}
+.score .verdict span{font-size:12px;color:#9a9aa2}
+.nitem{display:flex;gap:11px;padding:12px 0;border-bottom:1px solid #242424}
+.nitem:last-child{border-bottom:0}
+.nitem .ic{flex:0 0 26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;margin-top:2px}
+.nitem.bad .ic{background:#2a2a2a;border:1px solid #b9bac3;color:#f0f0f4}
+.nitem.warn .ic{background:#2a2a2a;border:1px solid #8a8a92;color:#dcdce2}
+.nitem.good .ic{background:#e8e8ee;border:1px solid #e8e8ee;color:#141414}
+.nitem .tt{font-size:14px;font-weight:700;color:#fff;margin-bottom:3px}
+.nitem .pp{font-size:12.5px;color:#a5a5ad;line-height:1.65}
+.overlay{position:relative;border-radius:16px;overflow:hidden;background:#000;border:1px solid #2f2f2f}
+.overlay video{display:block;width:100%;height:auto}
+.overlay canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.cap{font-size:11.5px;color:#8b8b92;text-align:center;margin-top:9px}
+.err{text-align:center;padding:26px 6px}
+.err .eic{font-size:34px;margin-bottom:10px}
+.err b{display:block;font-size:16px;color:#fff;margin-bottom:8px}
+.err p{font-size:13px;color:#a5a5ad;line-height:1.7;margin:0 auto 16px;max-width:300px}
+.row2{display:flex;gap:10px}
+.row2 .btn{flex:1}
+.hide{display:none!important}
+.foot{text-align:center;font-size:11px;color:#6f6f76;padding:16px 20px 0;line-height:1.7}
+</style>
+<script>try{if(location.search.indexOf("embed=1")<0)document.documentElement.classList.add("sa")}catch(e){}</script>
+</head>
+<body>
+<header class="top">
+  <button class="bk" id="bk" aria-label="رجوع">›</button>
+  <div><h1>تحليل الأداء</h1><div class="sub" id="sub">اختار التمرين الأول</div></div>
+</header>
+<main class="wrap" id="app"></main>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@2.1.3/dist/pose-detection.min.js"></script>
+<script>
+var $=function(s){return document.querySelector(s)};
+var APP=$('#app'),SUB=$('#sub');
+var S={ex:null,fam:null,video:null,samples:null,W:0,H:0,result:null,detector:null,fps:8,phase:'pick'};
+
+/* ===== التمارين — من قايمة الموقع نفسها ===== */
+var EX=[
+ ['صدر',['بنش برس بار','بنش برس دامبل','بنش مائل بار','بنش مائل دامبل','بنش منحدر بار','بنش منحدر دامبل','بنش برس سميث','فلاي دامبل','فلاي مائل دامبل','فلاي كابل','كروس أوفر كابل سفلي','بك ديك','ضغط ماكينة صدر','ضغط (Push-up)','ديبس صدر','بولوفر دامبل']],
+ ['ظهر',['عقلة واسعة','عقلة قبضة ضيقة','سحب أمامي واسع','سحب أمامي ضيق','سحب أرضي كابل','تجديف بار','تجديف دامبل','تي بار','تجديف ماكينة','تجديف سميث','ديدلفت','باك إكستنشن','بولوفر كابل','سحب كابل ذراع مستقيم','تجديف جالس قبضة واسعة']],
+ ['كتف',['ضغط كتف دامبل','ضغط كتف بار','ضغط أرنولد','ضغط كتف ماكينة','ضغط كتف سميث','رفرفة جانبي دامبل','رفرفة جانبي كابل','رفرفة أمامي','رفرفة خلفي دامبل','فيس بول','أب رايت رو']],
+ ['بايسبس',['بايسبس بار واقف','بايسبس دامبل تبادل','هامر كيرل','بريتشر كيرل','كيرل كابل','كونسنتريشن كيرل','سايد كيرل']],
+ ['ترايسبس',['بوش داون كابل','ترايسبس دامبل يد واحدة','فرنش برس','ديبس بنش','كيك باك','سحب ضيق','تمديد ترايسبس فوق الراس دامبل','سحب عكسي دامبل','سكل كراشر دامبل']],
+ ['أرجل',['سكوات بار','فرونت سكوات','سكوات سميث','ليج برس','هاك سكوات','ليج اكستنشن','ليج كيرل جالس','رومانيان ديدلفت','لانجز','بلغاري سبليت سكوات','ستيب أب','جوبلت سكوات','سومو ديدلفت','هيب ثراست','جلوت كيك باك كابل']],
+ ['بطن',['كرانش','رفع أرجل','رفع أرجل معلق','بلانك','سايد بلانك','روسيان تويست','عجلة البطن','ماونتن كلايمر']],
+ ['كارديو',['مشي على السير','جري','دراجة','إليبتيكال','نط الحبل','جهاز السلم','HIIT']]
+];
+
+/* ===== العائلات: كل عائلة ليها زاوية تصوير وقواعد وملاحظات خاصة ===== */
+var FAM={
+ squat:{name:'سكوات / لانجز',view:'من الجنب أحسن — أو من قدام للركبة',joint:'knee',
+   tips:['صوّر من الجنب على بعد ٢-٣ متر، التليفون في نفس مستوى وسطك.','خلي جسمك كله في الصورة من الكتف للرجل.','اعمل ٣ لفات على الأقل، واقف عدل في آخر كل لفة.']},
+ hinge:{name:'ديدلفت / رفع من الأرض',view:'من الجنب',joint:'hip',
+   tips:['صوّر من الجنب — الرفعة بتتقري من ميل الضهر والحوض.','خلي البار أو الدمبل باين في الصورة لو ممكن.','اعمل ٣ لفات كاملة، وكل لفة ترجع فيها لوضع الوقوف.']},
+ hpress:{name:'بنش / دفع أفقي',view:'من الجنب أو من فوق الراس شوية',joint:'elbow',
+   tips:['صوّر من الجنب بحيث الكوع والكتف باينين.','خلي الجسم كله في الكادر مع حركة الذراع.','٣ لفات على الأقل بمد كامل في آخر كل لفة.']},
+ opress:{name:'ضغط كتف',view:'من قدام',joint:'elbow',
+   tips:['صوّر من قدام — عشان أشوف الذراعين والبطن.','خلي من كتفك لفوق باين في الصورة.','٣ لفات على الأقل، ومد كامل فوق الراس.']},
+ row:{name:'سحب / تجديف',view:'من الجنب',joint:'elbow',
+   tips:['صوّر من الجنب عشان أشوف مسار الكوع.','خلي الضهر والكتف باينين في الكادر.','٣ لفات على الأقل بسحب كامل.']},
+ elbow:{name:'بايسبس / ترايسبس',view:'من الجنب أو قدام',joint:'elbow',
+   tips:['صوّر من الجنب والكوع باين.','قرّب الكاميرا شوية — الحركة صغيرة.','٤ لفات على الأقل عشان القراية تبقى أدق.']},
+ generic:{name:'تحليل عام للحركة',view:'من الجنب أو قدام — الجسم كله في الكادر',joint:'elbow',
+   tips:['صوّر من الجنب أو من قدام بحيث الجسم كله باين في الكادر.','خلي الإضاءة كويسة والتليفون ثابت على بعد ٢-٣ متر.','اعمل ٣ لفات على الأقل، وكل لفة من أول المدى لآخره.']},
+ bodyweight:{name:'وزن الجسم (ضغط / بلانك)',view:'من الجنب',joint:'elbow',
+   tips:['صوّر من الجنب — الجسم كله في الصورة.','خلي الكوع والكتف والرجل باينين.','للبلانك: ثبّت ١٠ ثواني على الأقل.']}
+};
+
+function familyOf(n){
+  if(/بوش داون|فرنش|كيك باك|تمديد ترايسبس|سحب ضيق|سحب عكسي|سكل كراشر|ديبس بنش/.test(n))return 'elbow';
+  if(/كيرل|هامر|بايسبس|ترايسبس/.test(n))return 'elbow';
+  if(/سكوات|لانجز|بلغاري|ستيب أب|ليج برس|هاك/.test(n))return 'squat';
+  if(/ديدلفت|رومانيان|سومو|هيب ثراست|جلوت كيك|باك إكستنشن/.test(n))return 'hinge';
+  if(/ضغط كتف|أرنولد/.test(n))return 'opress';
+  if(/بنش|فلاي|كروس|بك ديك|ديبس|ضغط ماكينة صدر/.test(n))return 'hpress';
+  if(/تجديف|تي بار|سحب|عقلة|بولوفر/.test(n))return 'row';
+  if(/Push-up|بلانك/.test(n))return 'bodyweight';
+  return 'generic';
+}
+
+/* ===== شاشة اختيار التمرين ===== */
+function screenPick(){
+  S.phase='pick';SUB.textContent='اختار التمرين الأول';
+  var h='<p class="lead">اختار التمرين اللي هتصوّره، وبعدها هقولك زاوية التصوير وأحلل الفيديو وأقولك أهم ٣-٥ ملاحظات.</p>';
+  h+='<div class="srch"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8f8f96" stroke-width="2" style="flex:0 0 16px"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4.2-4.2"/></svg><input id="q" placeholder="دوّر على تمرين…" autocomplete="off"></div><div id="list"></div>';
+  APP.innerHTML=h;
+  renderList('');
+  $('#q').addEventListener('input',function(){renderList(this.value.trim())});
+}
+function renderList(q){
+  var box=$('#list');if(!box)return;
+  var h='';
+  for(var g=0;g<EX.length;g++){
+    var grp=EX[g],rows=[];
+    for(var i=0;i<grp[1].length;i++){
+      var n=grp[1][i];if(q&&n.indexOf(q)<0)continue;
+      var f=familyOf(n);
+      rows.push('<button class="ex'+(f?'':' na')+'" data-n="'+n.replace(/"/g,'&quot;')+'"><span class="dot"></span>'+n+'</button>');
+    }
+    if(rows.length)h+='<div class="grp"><div class="gh"><b>'+grp[0]+'</b></div><div class="exs">'+rows.join('')+'</div></div>';
+  }
+  if(!h)h='<div class="card"><p class="note">مفيش تمرين بالاسم ده. جرّب كلمة تانية.</p></div>';
+  box.innerHTML=h;
+  var bs=box.querySelectorAll('.ex');
+  for(var b=0;b<bs.length;b++)bs[b].addEventListener('click',function(){
+    S.ex=this.getAttribute('data-n');S.fam=familyOf(S.ex);screenGuide();
+  });
+}
+
+/* ===== شاشة الإرشاد قبل التصوير ===== */
+function screenGuide(){
+  S.phase='guide';
+  var f=S.fam?FAM[S.fam]:null;
+  SUB.textContent=S.ex;
+  if(!f){S.fam='generic';f=FAM.generic}
+  var tips='';
+  for(var i=0;i<f.tips.length;i++)tips+='<li><span class="n">'+(i+1)+'</span><span>'+f.tips[i]+'</span></li>';
+  var gnote=S.fam==='generic'?'<p class="note" style="margin:12px 0 0">التمرين ده مالوش قواعد خاصة، فهتحلل تحليل عام للحركة: مدى الحركة، السرعة والتحكم، التماثل بين الناحيتين، وثبات الجسم — مش تقييم فني للفورم.</p>':'';
+  APP.innerHTML='<div class="card"><h2>'+S.ex+'</h2><div class="chips"><span class="pill">◉ '+f.view+'</span><span class="pill">◷ فيديو لحد ١٢ ثانية</span></div>'+
+    '<ul class="tips">'+tips+'</ul>'+gnote+'</div>'+
+    '<button class="btn" id="pick">اختار فيديو من التليفون</button>'+
+    '<div style="height:10px"></div><button class="btn ghost" id="again">اختار تمرين تاني</button>'+
+    '<input type="file" id="file" accept="video/*" class="hide">';
+  $('#again').onclick=screenPick;
+  $('#pick').onclick=function(){$('#file').click()};
+  $('#file').onchange=function(){var f2=this.files&&this.files[0];if(f2)loadVideo(f2)};
+}
+
+/* ===== تحميل الفيديو ===== */
+function loadVideo(file){
+  var url=URL.createObjectURL(file);
+  var v=document.createElement('video');
+  v.src=url;v.muted=true;v.playsInline=true;v.preload='auto';
+  v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');
+  v.style.cssText='position:fixed;left:-10000px;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
+  try{document.body.appendChild(v)}catch(e){}
+  v.onloadedmetadata=function(){
+    if(!v.duration||!isFinite(v.duration)){screenError('مش قادر أقرا الفيديو','جرّب فيديو تاني من التليفون.');return}
+    if(v.duration>12.5){screenError('الفيديو طويل','خليه لحد ١٢ ثانية — ٣ لفات كفاية للتحليل.');return}
+    if(v.duration<1.2){screenError('الفيديو قصير أوي','محتاج فيديو فيه لفة كاملة على الأقل.');return}
+    S.video=v;S.dur=v.duration;run();
+  };
+  v.onerror=function(){screenError('الفيديو مش مقروء','الصيغة دي مش بتتفتح على المتصفح. جرّب فيديو تاني.')};
+}
+
+/* ===== شاشة التحليل ===== */
+function screenAnalysing(){
+  S.phase='analysing';SUB.textContent='بحلل…';
+  APP.innerHTML='<div class="card"><h2>بحلل الفيديو…</h2><div class="pbar"><i id="pb"></i></div><div class="plabel" id="pl">بجهز الأدوات…</div></div>'+
+    '<p class="note" style="text-align:center;padding:0 10px">سيب الصفحة مفتوحة — التحليل بيتم على تليفونك.</p>';
+}
+function prog(p,t){var b=$('#pb'),l=$('#pl');if(b)b.style.width=Math.round(p*100)+'%';if(l&&t)l.textContent=t}
+
+function screenError(title,msg){
+  S.phase='error';SUB.textContent='محتاج فيديو تاني';
+  APP.innerHTML='<div class="card err"><div class="eic">◍</div><b>'+title+'</b><p>'+msg+'</p>'+
+    '<div class="row2"><button class="btn" id="re">جرّب فيديو تاني</button><button class="btn ghost" id="pick2">تمرين تاني</button></div></div>';
+  $('#re').onclick=function(){screenGuide()};
+  $('#pick2').onclick=function(){screenPick()};
+}
+
+/* ===== الأدوات والتحليل ===== */
+var KP={ns:5,rs:6,le:7,re:8,lw:9,rw:10,lh:11,rh:12,lk:13,rk:14,la:15,ra:16};
+function seek(v,t){return new Promise(function(res){
+  var done=false;
+  function h(){if(done)return;done=true;v.removeEventListener('seeked',h);
+    var w=0;
+    (function ready(){ if(v.readyState>=2||w>900){res();return} w+=60; setTimeout(ready,60) })();
+  }
+  v.addEventListener('seeked',h);
+  try{v.currentTime=t}catch(e){h()}
+  setTimeout(h,1200);
+})}
+function normFrame(ctx,c,strength){
+  try{
+    var img=ctx.getImageData(0,0,c.width,c.height),d=img.data,i,n=d.length;
+    var sum=0,cnt=0;
+    for(i=0;i<n;i+=4*7){sum+=(d[i]*0.299+d[i+1]*0.587+d[i+2]*0.114);cnt++}
+    var mean=cnt?sum/cnt:128;
+    if(mean<1)mean=1;
+    var gain=(strength||1)*(128/mean);
+    if(gain<0.55)gain=0.55; if(gain>2.6)gain=2.6;
+    if(Math.abs(gain-1)>0.06){
+      for(i=0;i<n;i+=4){
+        d[i]=d[i]*gain; d[i+1]=d[i+1]*gain; d[i+2]=d[i+2]*gain;
+      }
+      ctx.putImageData(img,0,0);
+    }
+  }catch(e){}
+}
+function kpCount(kp,thr){var n=0;for(var q=5;q<17;q++){var k=kp&&kp[q];if(k&&(k.score===undefined||k.score>thr))n++}return n}
+async function probePerson(det,v,ctx,c,span){
+  var ts=[0.08,0.5,1.0,1.5].filter(function(t){return t<span});
+  var best=0,bestIdx=0;
+  for(var i=0;i<ts.length;i++){
+    await seek(v,ts[i]);
+    try{ctx.drawImage(v,0,0,c.width,c.height)}catch(e){}
+    normFrame(ctx,c,1);
+    var ps=[];
+    try{ps=await det.estimatePoses(c,{maxPoses:1,flipHorizontal:false})}catch(e){}
+    var kp=(ps&&ps[0])?ps[0].keypoints:null;
+    var n=kpCount(kp,0.15);
+    if(n<6){
+      try{ctx.drawImage(v,0,0,c.width,c.height)}catch(e){}
+      normFrame(ctx,c,1.7);
+      var ps2=[];
+      try{ps2=await det.estimatePoses(c,{maxPoses:1,flipHorizontal:false})}catch(e){}
+      var kp2=(ps2&&ps2[0])?ps2[0].keypoints:null;
+      var n2=kpCount(kp2,0.12);
+      if(n2>n)n=n2;
+    }
+    if(n>best){best=n;bestIdx=i}
+  }
+  return {best:best,t:ts[bestIdx]||0};
+}
+async function loadDetector(){
+  if(S.detector)return S.detector;
+  var waited=0;
+  while((!window.tf||!window.poseDetection)&&waited<15000){await new Promise(function(r){setTimeout(r,250)});waited+=250}
+  if(!window.tf||!window.poseDetection)throw new Error('tools');
+  S.detector=await poseDetection.createDetector(poseDetection.SupportedModels.MoveNet,{
+    modelType:'SinglePose.Lightning',enableSmoothing:true,minPoseScore:0.2});
+  return S.detector;
+}
+async function run(){
+  screenAnalysing();
+  try{
+    prog(.02,'بجهز الأدوات…');
+    var det=await loadDetector();
+    var v=S.video;
+    var maxW=480,sc=Math.min(1,maxW/(v.videoWidth||720));
+    var W=Math.round((v.videoWidth||720)*sc),H=Math.round((v.videoHeight||1280)*sc);
+    var c=document.createElement('canvas');c.width=W;c.height=H;
+    var ctx=c.getContext('2d');
+    var end=Math.min(S.dur,12)-0.03,times=[];
+    for(var t=0.08;t<end;t+=1/S.fps)times.push(t);
+    prog(.04,'بتأكد إنك باين في الفيديو…');
+    var probe=await probePerson(det,v,ctx,c,Math.min(end,1.8));
+    if(probe.best<6){
+      screenError('مش شايفك في الفيديو','محتاج أشوف جسمك كامل. قرّب الكاميرا شوية، خلي الإضاءة أحسن، وصوّر بحيث جسمك كله يبان في الكادر — وجرّب تاني.');
+      return;
+    }
+    var samples=[];
+    for(var i=0;i<times.length;i++){
+      await seek(v,times[i]);
+      ctx.drawImage(v,0,0,W,H);
+      normFrame(ctx,c,1);
+      var poses=[];
+      try{poses=await det.estimatePoses(c,{maxPoses:1,flipHorizontal:false})}catch(e){}
+      samples.push({t:times[i],kp:(poses&&poses[0])?poses[0].keypoints:null});
+      prog(.05+.9*(i+1)/times.length,'بحلل الحركة… '+Math.round((i+1)/times.length*100)+'%');
+    }
+    S.samples=samples;S.W=W;S.H=H;
+    var res=analyse(samples,W,H,S.fam);
+    S.result=res;
+    if(res.fail){screenError(res.title,res.msg);return}
+    screenResult(res);
+  }catch(e){
+    if(e&&e.message==='tools')screenError('مش قادر أجهز الأدوات','اتأكد إن النت شغال وجرّب تاني.');
+    else screenError('حصلت مشكلة','جرّب فيديو تاني — لو الموضوع اتكرر قوللي.');
+  }
+}
+function P(kp,i){var p=kp&&kp[i];return (p&&(p.score===undefined||p.score>0.25))?p:null}
+function mid(a,b){return {x:(a.x+b.x)/2,y:(a.y+b.y)/2}}
+function ang(a,b,c){var v1={x:a.x-b.x,y:a.y-b.y},v2={x:c.x-b.x,y:c.y-b.y};
+ var d=(v1.x*v2.x+v1.y*v2.y),m1=Math.hypot(v1.x,v1.y),m2=Math.hypot(v2.x,v2.y);
+ if(!m1||!m2)return null;var cs=Math.max(-1,Math.min(1,d/(m1*m2)));return Math.acos(cs)*180/Math.PI}
+function smooth(arr,w){var out=[];for(var i=0;i<arr.length;i++){var s=0,n=0;
+ for(var j=Math.max(0,i-w);j<=Math.min(arr.length-1,i+w);j++){if(arr[j]!=null){s+=arr[j];n++}}
+ out.push(n?s/n:null)}return out}
+function median(a){a=a.filter(function(v){return v!=null});if(!a.length)return null;var b=a.slice().sort(function(x,y){return x-y});return b[Math.floor(b.length/2)]}
+function mx(a){a=a.filter(function(v){return v!=null});return a.length?Math.max.apply(null,a):null}
+
+function analyse(samples,W,H,fam){
+  var frames=[];
+  for(var i=0;i<samples.length;i++){
+    var kp=samples[i].kp;if(!kp)continue;
+    var ls=P(kp,KP.ls),rs=P(kp,KP.rs),le=P(kp,KP.le),re=P(kp,KP.re),lw=P(kp,KP.lw),rw=P(kp,KP.rw);
+    var lh=P(kp,KP.lh),rh=P(kp,KP.rh),lk=P(kp,KP.lk),rk=P(kp,KP.rk),la=P(kp,KP.la),ra=P(kp,KP.ra);
+    if(!lh&&!rh)continue;
+    var hp=(lh&&rh)?mid(lh,rh):(lh||rh),sh=(ls&&rs)?mid(ls,rs):(ls||rs),kn=(lk&&rk)?mid(lk,rk):(lk||rk);
+    var aL=(lh&&lk&&la)?ang(lh,lk,la):null,aR=(rh&&rk&&ra)?ang(rh,rk,ra):null;
+    var eL=(ls&&le&&lw)?ang(ls,le,lw):null,eR=(rs&&re&&rw)?ang(rs,re,rw):null;
+    var hipA=(sh&&kn)?ang(sh,hp,kn):null;
+    var lean=null;
+    if(sh){lean=Math.atan2(Math.abs(hp.x-sh.x),Math.abs(hp.y-sh.y))*180/Math.PI}
+    var bodyLine=(sh&&la&&ra)?ang(sh,hp,mid(la,ra)):(sh&&la)?ang(sh,hp,la):null;
+    frames.push({t:samples[i].t,knee:(aL!=null&&aR!=null)?(aL+aR)/2:(aL!=null?aL:aR),kneeL:aL,kneeR:aR,
+      elbow:(eL!=null&&eR!=null)?(eL+eR)/2:(eL!=null?eL:eR),elbowL:eL,elbowR:eR,hip:hipA,lean:lean,bodyLine:bodyLine,
+      hipY:hp.y,shY:sh?sh.y:null,kneeY:kn?kn.y:null,ankleY:(la&&ra)?(la.y+ra.y)/2:(la?la.y:(ra?ra.y:null)),
+      hipX:hp.x,shX:sh?sh.x:null,lkX:lk?lk.x:null,rkX:rk?rk.x:null,laX:la?la.x:null,raX:ra?ra.x:null,
+      hipLX:lh?lh.x:null,hipRX:rh?rh.x:null,wristY:(lw&&rw)?(lw.y+rw.y)/2:(lw?lw.y:(rw?rw.y:null)),
+      wristX:(lw&&rw)?(lw.x+rw.x)/2:(lw?lw.x:(rw?rw.x:null)),
+      shoulderSpan:(ls&&rs)?Math.abs(ls.x-rs.x):null});
+  }
+  if(frames.length<samples.length*0.25||frames.length<8)
+    return {fail:true,title:'مش قادر أتابع جسمك',msg:'شفتك في أول الفيديو بس ضعت في الكادر بعد كده — خلي جسمك كله في الصورة من غير ما تخرج، وجرّب تاني.'};
+  var torsoLen=median(frames.map(function(f){return f.shY!=null?Math.abs(f.hipY-f.shY):null}))||(H*0.3);
+  var span=median(frames.map(function(f){return f.shoulderSpan}))||0;
+  var view=(span/torsoLen)<0.55?'side':'front';
+  var legLen=median(frames.map(function(f){return f.ankleY!=null?Math.abs(f.ankleY-f.hipY):null}))||(H*0.45);
+  var personH=median(frames.map(function(f){return (f.ankleY!=null&&f.shY!=null)?Math.abs(f.ankleY-f.shY):null}))||0;
+  var res={view:view,notes:[],score:100,reps:0,dur:frames.length?frames[frames.length-1].t-frames[0].t:0};
+  if(fam==='bodyweight'&&/بلانك/.test(S.ex)){plank(frames,res,personH,H,legLen);return finish(res)}
+  var key=fam==='hinge'?'hip':(fam==='squat'?'knee':'elbow');
+  if(fam==='generic'){
+    var cands=['elbow','knee','hip'],bestK='elbow',bestR=-1;
+    for(var ci=0;ci<cands.length;ci++){
+      var ser=smooth(frames.map(function(f){return f[cands[ci]]}),2).filter(function(v){return v!=null});
+      var rng=ser.length?(Math.max.apply(null,ser)-Math.min.apply(null,ser)):0;
+      if(rng>bestR){bestR=rng;bestK=cands[ci]}
+    }
+    key=bestK;
+  }
+  var raw=smooth(frames.map(function(f){return f[key]}),2);
+  var lo=fam==='squat'?145:(fam==='hinge'?150:(fam==='elbow'?150:150));
+  var mins=[];
+  for(var i=1;i<raw.length-1;i++){
+    if(raw[i]==null||raw[i-1]==null||raw[i+1]==null)continue;
+    if(raw[i]<=raw[i-1]&&raw[i]<=raw[i+1]&&raw[i]<lo){
+      if(mins.length&&frames[i].t-frames[mins[mins.length-1]].t<0.7){if(raw[i]<raw[mins[mins.length-1]])mins[mins.length-1]=i}
+      else mins.push(i);
+    }
+  }
+  res.reps=mins.length;
+  if(fam==='generic')res.generic=true;
+  if(!mins.length){
+    if(fam==='generic'){flowGeneric(frames,res,personH,H);return finish(res)}
+    return {fail:true,title:'مشفتش ولا لفة كاملة',msg:'صوّر لفة كاملة من أول الحركة لآخرها وجرّب تاني — ٣ لفات أحسن.'};
+  }
+  var desc=[],asym=[],bounce=0;
+  for(var r=0;r<mins.length;r++){
+    var b=mins[r],f=frames[b];
+    if(f.kneeL!=null&&f.kneeR!=null&&key!=='knee')asym.push(Math.abs(f.kneeL-f.kneeR));
+    if(f.elbowL!=null&&f.elbowR!=null&&key==='elbow')asym.push(Math.abs(f.elbowL-f.elbowR));
+    var j=b-1;while(j>0&&(raw[j]==null||raw[j]<Math.min(165,(raw[b]||0)+45)))j--;
+    if(j>0)desc.push(frames[b].t-frames[j].t);
+    var k=b+1,rose=false,peak=null;
+    while(k<raw.length&&frames[k].t-frames[b].t<0.9){
+      if(raw[k]!=null&&raw[b]!=null&&raw[k]>raw[b]+12){rose=true;peak=raw[k]}
+      if(rose&&peak!=null&&raw[k]!=null&&raw[k]<peak-10){bounce++;break}
+      k++;
+    }
+  }
+  var avg=desc.length?desc.reduce(function(a,b2){return a+b2},0)/desc.length:null;
+  var fast=desc.filter(function(d){return d<0.55}).length;
+  if(fam==='squat')squatRules(frames,mins,res,view,legLen,personH,H);
+  else if(fam==='hinge')hingeRules(frames,mins,res,view,personH,H);
+  else if(fam==='hpress')pressRules(frames,mins,res,view,'h',personH,H);
+  else if(fam==='opress')pressRules(frames,mins,res,view,'v',personH,H);
+  else if(fam==='row')rowRules(frames,mins,res,view,personH,H);
+  else if(fam==='elbow')elbowRules(frames,mins,res,view,personH,H);
+  else if(fam==='bodyweight')pushRules(frames,mins,res,view,personH,H);
+  else if(fam==='generic')genericRules(frames,mins,res,view,personH,H,key,raw);
+  if(avg!=null){
+    if(avg<0.75&&desc.length>1){add(res,'warn','بتنزل بسرعة','خد ثانيتين في النزول — التحكم في الحركة بيفرق.',7)}
+    else if(avg>2.8)add(res,'warn','الإيقاع بطيء','حاول تخلي الحركة في حدود ثانيتين للنزول.',5);
+    else add(res,'good','إيقاعك مظبوط','الحركة بتاخد '+avg.toFixed(1)+' ثانية — كده تمام.');
+  }
+  if(bounce>0)add(res,'warn','في نطة في آخر الحركة','قف لحظة في آخر الحركة وبعدين ارجع — مفيش ارتداد.',7);
+  if(res.reps<3)add(res,'warn','لفات قليلة','اعمل ٣ لفات على الأقل عشان الحكم يبقى أدق.',4);
+  if(personH/H<0.22)add(res,'warn','بعيد عن الكاميرا','قرّب التليفون شوية عشان أشوف جسمك أوضح.',4);
+  var am=mx(asym);
+  if(am!=null&&am>18)add(res,'warn','في فرق بين الجهتين','خلي الشغل متساوي على الناحيتين.',6);
+  return finish(res);
+}
+function add(r,s,t,p,pen){r.notes.push({s:s,t:t,p:p});if(pen)r.score-=pen}
+
+function squatRules(frames,mins,r,view,legLen,personH,H){
+  var depths=[],leans=[];
+  for(var i=0;i<mins.length;i++){
+    for(var w2=Math.max(0,mins[i]-2);w2<=Math.min(frames.length-1,mins[i]+2);w2++){
+      var f2=frames[w2];
+      if(f2&&f2.ankleY!=null&&f2.kneeY!=null&&Math.abs(f2.ankleY-f2.kneeY)>4)depths.push((f2.hipY-f2.kneeY)/(f2.ankleY-f2.kneeY));
+    }
+    var f=frames[mins[i]];
+    if(f.lean!=null)leans.push(f.lean);
+  }
+  var d=depths.length?Math.min.apply(null,depths):null;
+  if(d!=null){
+    if(d>0.06)add(r,'bad','مش بتنزل لتحت كفاية','خلي فخدك يوصل لموازي الأرض — العمق ده اللي بيبني الرجل.',16);
+    else if(d>-0.08)add(r,'warn','عمقك ناقص شوية','انزل شوية كمان لحد ما الفخد يبقى موازي.',8);
+    else add(r,'good','عمقك كويس','حوضك بينزل تحت مستوى الركبة — كده تمام.');
+  }
+  var lean=leans.length?Math.max.apply(null,leans):null;
+  if(view==='side'&&lean!=null){
+    if(lean>48)add(r,'bad','جسمك مايل لقدام بزيادة','ارفع صدرك وبص لقدام — الميل الزيادة بيحمّل على ضهرك.',12);
+    else if(lean>36)add(r,'warn','ميل بسيط لقدام','حاول تخلي صدرك أعلى شوية.',6);
+  }
+  if(view==='front'){
+    var vg=0,n=0;
+    for(var j=0;j<frames.length;j++){var g=frames[j];
+      if(g.lkX==null||g.laX==null||g.rkX==null||g.raX==null)continue;n++;
+      var midX=(g.hipLX!=null&&g.hipRX!=null)?(g.hipLX+g.hipRX)/2:(g.hipLX!=null?g.hipLX:g.hipRX);
+      var dl=(g.lkX-g.laX)*((midX-g.laX)>=0?1:-1),dr=(g.rkX-g.raX)*((midX-g.raX)>=0?1:-1);
+      if(dl/legLen>0.09||dr/legLen>0.09)vg++;
+    }
+    if(n&&vg/n>0.3)add(r,'bad','ركبتك بتدخل لجوه','ادفع ركبتك ناحية الصباع الصغير وانت نازل.',14);
+  }
+}
+function hingeRules(frames,mins,r,view,personH,H){
+  var leans=[],knees=[],hips=[];
+  for(var i=0;i<mins.length;i++){var f=frames[mins[i]];
+    if(f.lean!=null)leans.push(f.lean);
+    if(f.knee!=null)knees.push(f.knee);
+    if(f.hip!=null)hips.push(f.hip);
+  }
+  var lean=leans.length?Math.max.apply(null,leans):null;
+  if(lean!=null){
+    if(lean<20)add(r,'warn','مش بتنزل بضهرك','ادفع حوضك لورا وانزل بالبار لحد نص الساق.',10);
+    else if(lean>75)add(r,'bad','ضهرك مايل أوي','ثبّت ضهرك مستقيم وخلي الحوض هو اللي يتحرك.',12);
+  }
+  var k=knees.length?median(knees):null;
+  if(k!=null&&k<95)add(r,'warn','بتثني ركبك زيادة','الديدلفت من الحوض أكتر من الركب — خلي الركبة مثنية بسيط.',7);
+  var hipTop=mx(frames.map(function(f){return f.hip}));
+  if(hipTop!=null&&hipTop<160)add(r,'warn','مش بتكمل الوقوف','كمّل لفوق لحد ما تحس الحوض اتقفل في آخر اللفة.',7);
+}
+function pressRules(frames,mins,r,view,dir,personH,H){
+  var els=mins.map(function(i){return frames[i].elbow}).filter(function(v){return v!=null});
+  var lo=els.length?Math.min.apply(null,els):null,hi=mx(frames.map(function(f){return f.elbow}));
+  if(lo!=null&&lo>110)add(r,'bad','مش بتنزل للآخر','نزّل لحد ما الكوع يبقى ٩٠ درجة أو أقل.',14);
+  else if(lo!=null&&lo>95)add(r,'warn','مدى الحركة ناقص','انزل شوية كمان في آخر الحركة.',7);
+  if(hi!=null&&hi<150)add(r,'warn','مش بتمدد كامل','كمّل مد الكوع في آخر اللفة من غير قفل عنيف.',7);
+  if(dir==='v'){
+    var arch=null;
+    for(var i=0;i<frames.length;i++){if(frames[i].hip!=null&&frames[i].elbow!=null&&frames[i].elbow>150){arch=frames[i].hip;break}}
+    if(arch!=null&&arch<160)add(r,'warn','في تقويس في ضهرك','اقفل بطنك وخلي ضهرك مستقيم وانت رافع.',8);
+  }else if(view==='front'){
+    var fl=0,n=0;
+    for(var j=0;j<frames.length;j++){var f=frames[j];
+      if(f.elbowL==null||f.elbowR==null)continue;n++;
+      if(Math.abs(f.elbowL-f.elbowR)>25)fl++;
+    }
+    if(n&&fl/n>0.35)add(r,'warn','في اختلاف بين الذراعين','خلي الذراعين متساويين في النزول والطلوع.',6);
+  }
+}
+function rowRules(frames,mins,r,view,personH,H){
+  var els=mins.map(function(i){return frames[i].elbow}).filter(function(v){return v!=null});
+  var lo=els.length?Math.min.apply(null,els):null,hi=mx(frames.map(function(f){return f.elbow}));
+  if(lo!=null&&lo>100)add(r,'bad','مش بتسحب للآخر','اسحب لحد ما الكوع يعدي جسمك.',13);
+  else if(lo!=null&&lo>85)add(r,'warn','السحب ناقص شوية','كمّل السحب شوية كمان في آخر الحركة.',7);
+  if(hi!=null&&hi<145)add(r,'warn','مش بتمد إيدك','ارجع بالمد الكامل في أول الحركة.',6);
+  var leans=frames.map(function(f){return f.lean}).filter(function(v){return v!=null});
+  var spread=leans.length?Math.max.apply(null,leans)-Math.min.apply(null,leans):null;
+  if(spread!=null&&spread>18)add(r,'warn','جسمك بيتحرك مع السحب','ثبّت جسمك وسيب الحركة للذراع.',7);
+}
+function elbowRules(frames,mins,r,view,personH,H){
+  var els=mins.map(function(i){return frames[i].elbow}).filter(function(v){return v!=null});
+  var lo=els.length?Math.min.apply(null,els):null;
+  if(lo!=null&&lo>75)add(r,'bad','مدى الحركة قصير','كمّل الحركة لحد آخر مدى تقدر عليه.',13);
+  else if(lo!=null&&lo>60)add(r,'warn','مش بتكمل اللفة','جرّب تكمّل شوية كمان في آخر الحركة.',6);
+  var leans=frames.map(function(f){return f.lean}).filter(function(v){return v!=null});
+  var spread=leans.length?Math.max.apply(null,leans)-Math.min.apply(null,leans):null;
+  if(spread!=null&&spread>14)add(r,'warn','كتفك بيتحرك مع الذراع','ثبّت كوعك جنب جسمك وسيب الحركة للساعد.',7);
+  var hi=mx(frames.map(function(f){return f.elbow}));
+  if(hi!=null&&hi<140)add(r,'warn','مش بتنزل للآخر','انزل بالحركة كاملة قبل اللفة اللي بعدها.',6);
+}
+function pushRules(frames,mins,r,view,personH,H){
+  var lines=frames.map(function(f){return f.bodyLine}).filter(function(v){return v!=null});
+  var ln=lines.length?median(lines):null;
+  if(ln!=null){
+    if(ln<150)add(r,'bad','جسمك مش مستقيم','شد بطنك وخلي جسمك خط واحد من الكتف للكعب.',14);
+    else if(ln<165)add(r,'warn','في لوية في وسطك','ارفع حوضك شوية وخلي جسمك مستقيم.',7);
+  }
+  var els=mins.map(function(i){return frames[i].elbow}).filter(function(v){return v!=null});
+  var lo=els.length?Math.min.apply(null,els):null;
+  if(lo!=null&&lo>105)add(r,'warn','مش بتنزل كفاية','انزل لحد ما صدرك يقرب من الأرض.',8);
+}
+function plank(frames,r,personH,H,legLen){
+  var lines=frames.map(function(f){return f.bodyLine}).filter(function(v){return v!=null});
+  var ln=lines.length?median(lines):null;
+  r.dur=frames[frames.length-1].t-frames[0].t;
+  if(ln!=null){
+    if(ln<150)add(r,'bad','جسمك مش مستقيم','خلي جسمك خط واحد من الكتف للكعب — شد بطنك.',16);
+    else if(ln<165)add(r,'warn','في لوية بسيطة','ارفع حوضك شوية عشان الخط يبقى مستقيم.',8);
+    else add(r,'good','جسمك مستقيم','الخط من الكتف للكعب مظبوط.');
+  }
+  var hips=frames.map(function(f){return f.hipY}).filter(function(v){return v!=null});
+  var spread=hips.length?Math.max.apply(null,hips)-Math.min.apply(null,hips):null;
+  if(spread!=null&&spread>H*0.06)add(r,'warn','حوضك بيتحرك','ثبّت وسطك — البلانك ثبات مش حركة.',7);
+  else add(r,'good','ثبات كويس','حوضك تقريباً ثابت خلال الوقت.');
+  if(r.dur<8)add(r,'warn','مدة قصيرة','ثبّت ١٠ ثواني على الأقل عشان الحكم يبقى مفيد.',5);
+  else add(r,'good','ثبات للمدة','قدرت تثبت '+Math.round(r.dur)+' ثانية.');
+  r.reps=0;
+}
+function genericRules(frames,mins,r,view,personH,H,key,raw){
+  var vals=raw.filter(function(v){return v!=null});
+  var range=vals.length?(Math.max.apply(null,vals)-Math.min.apply(null,vals)):null;
+  if(range!=null){
+    if(range<35)add(r,'bad','مدى الحركة قصير','الحركة في الفيديو صغيرة — كمّل المدى الكامل للتمرين.',10);
+    else if(range<55)add(r,'warn','مدى الحركة ناقص شوية','جرّب تكمّل الحركة شوية كمان في آخر المدى.',6);
+    else add(r,'good','مدى الحركة كامل','الحركة بتمشي في مداها من أوله لآخره.');
+  }
+  var sh=frames.map(function(f){return f.shY}).filter(function(v){return v!=null});
+  var spread=(sh.length&&personH)?(Math.max.apply(null,sh)-Math.min.apply(null,sh))/personH:null;
+  if(spread!=null){
+    if(spread>0.10)add(r,'warn','جسمك بيتحرك مع الحركة','ثبّت جسمك وسيب الحركة للعضلة المستهدفة.',6);
+    else add(r,'good','جسمك ثابت','مفيش حركة زيادة في الجسم خلال اللفات.');
+  }
+}
+function flowGeneric(frames,r,personH,H){
+  r.reps=0;
+  r.generic=true;
+  var hipY=frames.map(function(f){return f.hipY}).filter(function(v){return v!=null});
+  var spread=(hipY.length&&personH)?(Math.max.apply(null,hipY)-Math.min.apply(null,hipY))/personH:null;
+  if(spread!=null){
+    if(spread>0.12)add(r,'warn','جسمك بيتحرك كتير','ثبّت وسطك — الحركة الزيادة في الجسم كله مش في العضلة.',6);
+    else add(r,'good','ثبات كويس','جسمك تقريباً ثابت خلال الفيديو.');
+  }
+  var ser=frames.map(function(f){return f.elbow!=null?f.elbow:(f.knee!=null?f.knee:f.hip)}).filter(function(v){return v!=null});
+  var ch=0;
+  for(var i=1;i<ser.length-1;i++){if((ser[i]-ser[i-1])*(ser[i+1]-ser[i])<0)ch++}
+  if(ch>=3)add(r,'good','في حركة مستمرة','الحركة بتتكرر بشكل منتظم خلال الفيديو.');
+  else add(r,'warn','الحركة قليلة','صوّر ١٢ ثانية من الحركة الفعلية عشان القراية تبقى أوضح.',4);
+  add(r,'warn','ده تحليل عام','مفيش لفات واضحة في الفيديو، فاتقاس الثبات والانتظام بس — مش الفورم.');
+}
+function finish(r){
+  var sev={bad:0,warn:1,good:2};
+  r.notes.sort(function(a,b){return sev[a.s]-sev[b.s]});
+  var pool=[];
+  if(!r.notes.some(function(n){return n.s==='bad'}))pool.push({s:'good',t:'الأساسيات مظبوطة',p:'مفيش حاجة كبيرة محتاجة تتظبط في الفيديو ده.'});
+  pool.push({s:'good',t:'الحركة باينة',p:'جسمك كان واضح في الكادر — ده بيخلي القراية أدق.'});
+  pool.push({s:'good',t:'كمّل بنفس الشكل',p:'حافظ على نفس الإيقاع في اللفات الجاية.'});
+  while(r.notes.length<3&&pool.length)r.notes.push(pool.shift());
+  r.notes=r.notes.slice(0,5);
+  r.score=Math.max(35,Math.min(97,Math.round(r.score)));
+  r.verdict=r.generic?(r.score>=85?'حركتك متظبطة':(r.score>=70?'حركة كويسة':(r.score>=55?'محتاجة شوية تظبيط':'في حاجات مهمة تتظبط')))
+    :(r.score>=85?'أداءك ممتاز':(r.score>=70?'أداءك كويس':(r.score>=55?'محتاج شوية تظبيط':'في حاجات مهمة تتظبط')));
+  return r;
+}
+
+/* ===== شاشة النتيجة ===== */
+function screenResult(res){
+  S.phase='result';SUB.textContent=S.ex;
+  var pct=res.score/100,circ=2*Math.PI*44;
+  var h='<div class="card"><div class="score"><div class="ring"><svg width="104" height="104"><circle cx="52" cy="52" r="44" fill="none" stroke="#2a2a2a" stroke-width="9"/>'+
+    '<circle cx="52" cy="52" r="44" fill="none" stroke="url(#g1)" stroke-width="9" stroke-linecap="round" stroke-dasharray="'+(circ*pct).toFixed(1)+' '+circ.toFixed(1)+'"/>'+
+    '<defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9a9ba4"/><stop offset="1" stop-color="#f2f2f6"/></linearGradient></defs></svg><div class="num">'+res.score+'</div></div>'+
+    '<div class="verdict"><b>'+res.verdict+'</b><span>من ١٠٠ · '+(res.reps?res.reps+' لفات في الفيديو':'ثبات '+Math.round(res.dur)+' ثانية')+'</span></div></div>'+
+    '<div class="chips"><span class="pill">'+(res.view==='side'?'من الجنب':'من قدام')+'</span><span class="pill">'+Math.round(res.dur*10)/10+' ثانية</span>'+(res.reps?'<span class="pill">'+res.reps+' لفات</span>':'')+'</div></div>';
+  if(res.generic)h+='<div class="card"><h2>تحليل عام للحركة</h2><p class="note">التمرين ده مالوش قواعد خاصة، فالنتيجة دي قياس عام للحركة: مدى الحركة، السرعة والتحكم، التماثل بين الناحيتين، وثبات الجسم. دي مش تقييم فني للفورم.</p></div>';
+  var ic={bad:'✕',warn:'!',good:'✓'};
+  var nh='';
+  for(var i=0;i<res.notes.length;i++){var n=res.notes[i];
+    nh+='<div class="nitem '+n.s+'"><div class="ic">'+ic[n.s]+'</div><div><div class="tt">'+n.t+'</div><div class="pp">'+n.p+'</div></div></div>';}
+  h+='<div class="card"><h2>أهم الملاحظات</h2>'+nh+'</div>';
+  h+='<div class="card"><h2>الفيديو اللي اتحلل</h2><div class="overlay"><video id="ov" src="'+S.video.src+'" muted loop playsinline></video><canvas id="oc"></canvas></div>'+
+    '<div class="cap">ده اللي شافه التحليل — الخطوط على جسمك.</div></div>';
+  h+='<div class="row2"><button class="btn" id="again">جرّب فيديو تاني</button><button class="btn ghost" id="pick">تمرين تاني</button></div>';
+  APP.innerHTML=h;
+  $('#again').onclick=function(){screenGuide()};
+  $('#pick').onclick=function(){screenPick()};
+  var v=$('#ov'),cv=$('#oc');
+  if(v){
+    v.play().catch(function(){});
+    function fit(){cv.width=v.clientWidth||W;cv.height=v.clientHeight||H}
+    fit();window.addEventListener('resize',fit);
+    var ctx=cv.getContext('2d');
+    var pairs=[[5,7,'L'],[7,9,'L'],[11,13,'L'],[13,15,'L'],[6,8,'R'],[8,10,'R'],[12,14,'R'],[14,16,'R'],[5,6,'C'],[5,11,'C'],[6,12,'C'],[11,12,'C']];
+    var COL={L:'#2b6bff',R:'#e11d2e',C:'#f2f2f6'};
+    var last={};
+    function draw(){
+      if(!v.paused&&S.samples&&S.samples.length){
+        var idx=Math.round(v.currentTime*S.fps);
+        if(idx<0)idx=0;if(idx>=S.samples.length)idx=S.samples.length-1;
+        var kp=S.samples[idx].kp;
+        ctx.clearRect(0,0,cv.width,cv.height);
+        if(kp){
+          for(var q0=5;q0<17;q0++){
+            var k0=kp[q0];
+            if(k0&&(k0.score===undefined||k0.score>0.2)){
+              last[q0]=last[q0]?{x:last[q0].x*0.5+k0.x*0.5,y:last[q0].y*0.5+k0.y*0.5,seen:true}:{x:k0.x,y:k0.y,seen:true};
+            }
+          }
+        }
+        if(kp){
+          var sx=cv.width/S.W,sy=cv.height/S.H;
+          ctx.lineWidth=Math.max(4,cv.width/70);ctx.lineCap='round';ctx.lineJoin='round';
+          for(var p=0;p<pairs.length;p++){
+            var a=last[pairs[p][0]],b=last[pairs[p][1]];
+            if(!a||!b)continue;
+            ctx.strokeStyle=COL[pairs[p][2]]||'#f2f2f6';
+            ctx.shadowColor='rgba(0,0,0,.6)';ctx.shadowBlur=Math.max(2,cv.width/200);
+            ctx.beginPath();ctx.moveTo(a.x*sx,a.y*sy);ctx.lineTo(b.x*sx,b.y*sy);ctx.stroke();
+          }
+          ctx.shadowBlur=0;
+          var JR=Math.max(4,cv.width/85);
+          for(var q=5;q<17;q++){var k=last[q];if(!k)continue;
+            var side=(q%2===1)?'#2b6bff':'#e11d2e';
+            ctx.beginPath();ctx.arc(k.x*sx,k.y*sy,JR+2,0,7);ctx.fillStyle='rgba(8,8,10,.9)';ctx.fill();
+            ctx.beginPath();ctx.arc(k.x*sx,k.y*sy,JR,0,7);ctx.fillStyle=side;ctx.fill();}
+        }
+      }
+      requestAnimationFrame(draw);
+    }
+    draw();
+  }
+}
+
+/* ===== التشغيل ===== */
+$('#bk').onclick=function(){
+  if(S.phase==='result'||S.phase==='error'||S.phase==='analysing'){screenPick();return}
+  if(S.phase==='guide'){screenPick();return}
+  try{parent.postMessage({type:'forma-analysis-exit'},'*')}catch(e){history.back()}
+};
+if(!/embed/.test(location.search)){/* فتح مباشر: زرار الرجوع يرجع للرئيسية */}
+screenPick();
+</script>
+</body>
+</html>
