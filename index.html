@@ -249,18 +249,20 @@ function normFrame(ctx,c,strength){
   }catch(e){}
 }
 function kpCount(kp,thr){var n=0;for(var q=5;q<17;q++){var k=kp&&kp[q];if(k&&(k.score===undefined||k.score>thr))n++}return n}
-async function probePerson(det,v,ctx,c,span){
-  var ts=[0.08,0.5,1.0,1.5].filter(function(t){return t<span});
-  var best=0,bestIdx=0;
-  for(var i=0;i<ts.length;i++){
-    await seek(v,ts[i]);
+async function probeAt(det,v,ctx,c,times){
+  var best=0,bestT=0,sum=0,cnt=0;
+  for(var i=0;i<times.length;i++){
+    await seek(v,times[i]);
     try{ctx.drawImage(v,0,0,c.width,c.height)}catch(e){}
+    try{var d=ctx.getImageData(0,0,Math.min(c.width,80),Math.min(c.height,60)).data;var s0=0,n0=0;
+      for(var z=0;z<d.length;z+=40){s0+=d[z];n0++}
+      if(n0){sum+=s0/n0;cnt++}}catch(e){}
     normFrame(ctx,c,1);
     var ps=[];
     try{ps=await det.estimatePoses(c,{maxPoses:1,flipHorizontal:false})}catch(e){}
     var kp=(ps&&ps[0])?ps[0].keypoints:null;
     var n=kpCount(kp,0.15);
-    if(n<6){
+    if(n<5){
       try{ctx.drawImage(v,0,0,c.width,c.height)}catch(e){}
       normFrame(ctx,c,1.7);
       var ps2=[];
@@ -269,24 +271,26 @@ async function probePerson(det,v,ctx,c,span){
       var n2=kpCount(kp2,0.12);
       if(n2>n)n=n2;
     }
-    if(n>best){best=n;bestIdx=i}
+    if(n>best){best=n;bestT=times[i]}
   }
-  return {best:best,t:ts[bestIdx]||0};
+  return {best:best,t:bestT,mean:cnt?sum/cnt:0};
 }
-async function loadDetector(){
-  if(S.detector)return S.detector;
+async function loadDetector(backend){
   var waited=0;
   while((!window.tf||!window.poseDetection)&&waited<15000){await new Promise(function(r){setTimeout(r,250)});waited+=250}
   if(!window.tf||!window.poseDetection)throw new Error('tools');
+  if(backend&&tf.setBackend){try{await tf.setBackend(backend);await tf.ready()}catch(e){}}
+  if(S.detector&&S.detBackend===(tf.getBackend?tf.getBackend():''))return S.detector;
   S.detector=await poseDetection.createDetector(poseDetection.SupportedModels.MoveNet,{
     modelType:'SinglePose.Lightning',enableSmoothing:true,minPoseScore:0.2});
+  S.detBackend=tf.getBackend?tf.getBackend():'';
   return S.detector;
 }
 async function run(){
   screenAnalysing();
   try{
     prog(.02,'بجهز الأدوات…');
-    var det=await loadDetector();
+    var det=await loadDetector('webgl');
     var v=S.video;
     var maxW=480,sc=Math.min(1,maxW/(v.videoWidth||720));
     var W=Math.round((v.videoWidth||720)*sc),H=Math.round((v.videoHeight||1280)*sc);
@@ -295,9 +299,21 @@ async function run(){
     var end=Math.min(S.dur,12)-0.03,times=[];
     for(var t=0.08;t<end;t+=1/S.fps)times.push(t);
     prog(.04,'بتأكد إنك باين في الفيديو…');
-    var probe=await probePerson(det,v,ctx,c,Math.min(end,1.8));
-    if(probe.best<6){
-      screenError('مش شايفك في الفيديو','محتاج أشوف جسمك كامل. قرّب الكاميرا شوية، خلي الإضاءة أحسن، وصوّر بحيث جسمك كله يبان في الكادر — وجرّب تاني.');
+    var early=[0.1,0.6,1.1,1.6,2.2,2.8,3.4].filter(function(x){return x<end});
+    var late=[4.5,5.2,6.0,6.8,7.6,8.4].filter(function(x){return x<end});
+    var pr=await probeAt(det,v,ctx,c,early);
+    if(pr.best<5){
+      prog(.06,'بجرب وضع تحليل تاني…');
+      det=await loadDetector('cpu');
+      pr=await probeAt(det,v,ctx,c,early);
+    }
+    if(pr.best<5&&late.length){
+      var pr2=await probeAt(det,v,ctx,c,late);
+      if(pr2.best>pr.best)pr=pr2;
+    }
+    if(pr.best<5){
+      if(pr.mean<8)screenError('الفيديو مش واضح','الفيديو طالع فاضي أو غامق أوي — جرّب تصوّر في مكان مضيء وجسمك كامل في الكادر.');
+      else screenError('مش شايفك في الفيديو','دورت على جسمك في الفيديو كله ومالقيتوش واضح (لقيته في '+Math.round(pr.best/12*100)+'٪ من التفاصيل بس). قرّب الكاميرا شوية، حسّن الإضاءة، وخلي جسمك كله في الكادر — وجرّب تاني.');
       return;
     }
     var samples=[];
@@ -317,9 +333,10 @@ async function run(){
     screenResult(res);
   }catch(e){
     if(e&&e.message==='tools')screenError('مش قادر أجهز الأدوات','اتأكد إن النت شغال وجرّب تاني.');
-    else screenError('حصلت مشكلة','جرّب فيديو تاني — لو الموضوع اتكرر قوللي.');
+    else screenError('حصلت مشكلة','جرّب فيديو تاني — لو الموضوع اتكرر قوللي. ('+String(e&&e.message||'').slice(0,60)+')');
   }
 }
+
 function P(kp,i){var p=kp&&kp[i];return (p&&(p.score===undefined||p.score>0.25))?p:null}
 function mid(a,b){return {x:(a.x+b.x)/2,y:(a.y+b.y)/2}}
 function ang(a,b,c){var v1={x:a.x-b.x,y:a.y-b.y},v2={x:c.x-b.x,y:c.y-b.y};
