@@ -181,6 +181,7 @@ function screenGuide(){
     '<button class="btn" id="pick">اختار فيديو من التليفون</button>'+
     '<div style="height:10px"></div><button class="btn ghost" id="again">اختار تمرين تاني</button>'+
     '<input type="file" id="file" accept="video/*" class="hide">';
+  try{if(!S.detector){var wantCpu0=false;try{wantCpu0=sessionStorage.getItem('forma_be')==='cpu'}catch(e){};loadDetector(wantCpu0?'cpu':'webgl').catch(function(){})}}catch(e){}
   $('#again').onclick=screenPick;
   $('#pick').onclick=function(){$('#file').click()};
   $('#file').onchange=function(){var f2=this.files&&this.files[0];if(f2)loadVideo(f2)};
@@ -196,7 +197,7 @@ function loadVideo(file){
   try{document.body.appendChild(v)}catch(e){}
   v.onloadedmetadata=function(){
     if(!v.duration||!isFinite(v.duration)){screenError('مش قادر أقرا الفيديو','جرّب فيديو تاني من التليفون.');return}
-    if(v.duration>12.5){screenError('الفيديو طويل','خليه لحد ١٢ ثانية — ٣ لفات كفاية للتحليل.');return}
+    if(v.duration>30){screenError('الفيديو طويل','خليه لحد ٣٠ ثانية — هنحلل أول ١٢ ثانية.');return}
     if(v.duration<1.2){screenError('الفيديو قصير أوي','محتاج فيديو فيه لفة كاملة على الأقل.');return}
     S.video=v;S.dur=v.duration;run();
   };
@@ -207,10 +208,36 @@ function loadVideo(file){
 function screenAnalysing(){
   S.phase='analysing';SUB.textContent='بحلل…';
   APP.innerHTML='<div class="card"><h2>بحلل الفيديو…</h2><div class="pbar"><i id="pb"></i></div><div class="plabel" id="pl">بجهز الأدوات…</div></div>'+
-    '<p class="note" style="text-align:center;padding:0 10px">سيب الصفحة مفتوحة — التحليل بيتم على تليفونك.</p>';
+    '<p class="note" style="text-align:center;padding:0 10px">سيب الصفحة مفتوحة — التحليل بيتم على تليفونك.</p>'+
+    '<div id="diag" style="text-align:center;font-size:10.5px;color:#6f6f76;margin:6px 12px 0;line-height:1.6;direction:ltr"></div>';
+}
+function diagSet(){
+  try{
+    var el=document.getElementById('diag');if(!el)return;
+    var p=window.__perf||{};
+    el.textContent=(p.cpu?'CPU':'WebGL')+' · load '+p.tModel+'ms'+(p.modelCached?' (cache)':' (net)')+' · capture '+p.tCap+'ms · detect '+p.tDet+'ms · frames '+p.frames+' · total '+(p.ms?(p.ms/1000).toFixed(1)+'s':'-');
+  }catch(e){}
 }
 function prog(p,t){var b=$('#pb'),l=$('#pl');if(b)b.style.width=Math.round(p*100)+'%';if(l&&t)l.textContent=t}
 
+function screenOffline(){
+  S.phase='offline';SUB.textContent='مفيش اتصال';
+  APP.innerHTML='<div class="card err">'
+   +'<div class="eic" style="margin-bottom:12px;line-height:0"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#c8c9d1" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+   +'<path d="M2 8.8a15 15 0 0 1 5.2-2.9M12 5c3.8 0 7.3 1.4 10 3.8"/>'
+   +'<path d="M5.5 12.4a10.5 10.5 0 0 1 3-1.5M15.5 11a10.5 10.5 0 0 1 3 1.4"/>'
+   +'<path d="M8.6 15.9a5.5 5.5 0 0 1 2-1M13.4 14.9a5.5 5.5 0 0 1 2 1"/>'
+   +'<circle cx="12" cy="19.4" r="1.1" fill="#c8c9d1" stroke="none"/>'
+   +'<path d="M3.2 3.2 20.8 20.8" stroke="#e6e6ea"/></svg></div>'
+   +'<b>مفيش اتصال بالإنترنت</b>'
+   +'<p>تحليل الأداء محتاج نت. وصّل النت وجرب تاني.</p>'
+   +'<button class="btn" id="retry">جرب تاني</button></div>';
+  var b=$('#retry');
+  if(b)b.onclick=function(){
+    if(navigator&&navigator.onLine===false){b.textContent='لسه مفيش نت…';setTimeout(function(){b.textContent='جرب تاني'},1400);return}
+    S.detector=null;S.detBackend=null;boot();
+  };
+}
 function screenError(title,msg){
   S.phase='error';SUB.textContent='محتاج فيديو تاني';
   APP.innerHTML='<div class="card err"><div class="eic">◍</div><b>'+title+'</b><p>'+msg+'</p>'+
@@ -249,22 +276,130 @@ function normFrame(ctx,c,strength){
   }catch(e){}
 }
 function kpCount(kp,thr){var n=0;for(var q=5;q<17;q++){var k=kp&&kp[q];if(k&&(k.score===undefined||k.score>thr))n++}return n}
-async function probeAt(det,v,ctx,c,times){
-  var best=0,bestT=0,sum=0,cnt=0;
-  for(var i=0;i<times.length;i++){
-    await seek(v,times[i]);
+function isBlank(ctx,c){
+  try{
+    var d=ctx.getImageData(0,0,Math.min(c.width,64),Math.min(c.height,48)).data,s0=0,n0=0;
+    for(var i=0;i<d.length;i+=16){s0+=d[i]+d[i+1]+d[i+2];n0+=3}
+    return n0?(s0/n0)<6:false
+  }catch(e){return false}
+}
+async function warmVideo(v){
+  if(S.warmed)return;S.warmed=1;
+  try{v.muted=true;await v.play();await new Promise(function(r){setTimeout(r,180)});v.pause()}catch(e){}
+  try{v.currentTime=0}catch(e){}
+}
+async function grab(v,ctx,c,t){
+  await seek(v,t);
+  try{ctx.drawImage(v,0,0,c.width,c.height)}catch(e){}
+  if(isBlank(ctx,c)){
+    await warmVideo(v);
+    await seek(v,t);
     try{ctx.drawImage(v,0,0,c.width,c.height)}catch(e){}
+  }
+}
+function poseBox(kp){
+  var xs=[],ys=[];
+  for(var i=5;i<17;i++){var k=kp&&kp[i];if(k&&(k.score===undefined||k.score>0.25)){xs.push(k.x);ys.push(k.y)}}
+  if(xs.length<4)return null;
+  var minx=Math.min.apply(null,xs),maxx=Math.max.apply(null,xs),miny=Math.min.apply(null,ys),maxy=Math.max.apply(null,ys);
+  return {x:(minx+maxx)/2,y:(miny+maxy)/2,w:maxx-minx,h:maxy-miny,area:(maxx-minx)*(maxy-miny),n:xs.length};
+}
+function censusDetector(backend){
+  if(S.censusDet)return S.censusDet;
+  return poseDetection.createDetector(poseDetection.SupportedModels.MoveNet,{modelType:'MultiPose.Lightning',enableSmoothing:false,minPoseScore:0.2}).then(function(d){S.censusDet=d;return d});
+}
+async function census(v,det){
+  var fw=v.videoWidth||720,fh=v.videoHeight||1280;
+  var cw=480,sc=cw/fw;
+  var cc=document.createElement('canvas');cc.width=cw;cc.height=Math.round(fh*sc);
+  var cx=cc.getContext('2d');
+  try{cx.drawImage(v,0,0,cc.width,cc.height)}catch(e){return null}
+  var poses=[];try{poses=await det.estimatePoses(cc,{maxPoses:4,flipHorizontal:false})}catch(e){}
+  var best=null,bestS=-1;
+  for(var i=0;i<poses.length;i++){
+    var b=poseBox(poses[i].keypoints);if(!b)continue;
+    var nx=b.x/cc.width,ny=b.y/cc.height;
+    var centr=1-Math.min(1,Math.sqrt((nx-0.5)*(nx-0.5)+(ny-0.5)*(ny-0.5))*2);
+    var score=(b.area/(cc.width*cc.height))*2.4+centr*0.6;
+    if(score>bestS){bestS=score;best={x:b.x/sc,y:b.y/sc,w:b.w/sc,h:b.h/sc}}
+  }
+  return best;
+}
+function cropFor(box,fw,fh,pad){
+  var b=box;
+  if(!b)return {x:0,y:0,w:fw,h:fh};
+  pad=pad||2.0;
+  var w=Math.min(fw,Math.max(b.w*pad,fw*0.30));
+  var h=Math.min(fh,Math.max(b.h*pad,fh*0.38));
+  if(w/h<0.55){w=Math.min(fw,h*0.55)}
+  var x=Math.max(0,Math.min(fw-w,b.x-w/2));
+  var y=Math.max(0,Math.min(fh-h,b.y-h/2));
+  return {x:x,y:y,w:w,h:h};
+}
+function pickPerson(poses,prev,W,H){
+  if(!poses||!poses.length)return {kp:null,prev:prev};
+  var best=null,bestS=-1,bestB=null;
+  var diag=Math.sqrt(W*W+H*H)||1;
+  for(var i=0;i<poses.length;i++){
+    var kp=poses[i].keypoints;var b=poseBox(kp);if(!b)continue;
+    var cx=b.x/W,cy=b.y/H;
+    var centr=1-Math.min(1,Math.sqrt((cx-0.5)*(cx-0.5)+(cy-0.5)*(cy-0.5))*2);
+    var sc=(b.area/(W*H))*2.2+centr*0.6;
+    if(prev){
+      var d=Math.sqrt((b.x-prev.x)*(b.x-prev.x)+(b.y-prev.y)*(b.y-prev.y))/diag;
+      if(d<0.22)sc+=0.9;
+      else if(d<0.40)sc+=0.25;
+    }
+    if(sc>bestS){bestS=sc;best=kp;bestB=b}
+  }
+  return {kp:best,prev:bestB||prev};
+}
+
+async function capturePlay(v,ctx,c,times,onFrame){
+  var i=0;
+  try{
+    v.muted=true;v.playsInline=true;
+    try{v.setAttribute('playsinline','')}catch(e){}
+    var rate=(v.duration||6)/3.2;if(rate<1)rate=1;if(rate>4)rate=4;
+    try{v.playbackRate=rate}catch(e){}
+    await v.play();
+  }catch(e){}
+  var last=times[times.length-1]||0, guard=Date.now()+Math.max(15000,last*1200);
+  while(i<times.length&&Date.now()<guard){
+    var ct=v.currentTime||0;
+    if(v.ended||ct>=times[i]){
+      try{v.pause()}catch(e){}
+      await new Promise(function(r){requestAnimationFrame(r)});
+      try{ctx.drawImage(v,0,0,c.width,c.height)}catch(e){}
+      await onFrame(Math.min(ct,last));
+      while(i<times.length&&times[i]<=ct)i++;
+      if(v.ended)break;
+      try{await v.play()}catch(e){}
+    }else{
+      await new Promise(function(r){requestAnimationFrame(r)});
+    }
+  }
+  try{v.pause()}catch(e){}
+}
+
+async function probeAt(det,v,ctx,c,times){
+  var best=0,bestT=0,sum=0,cnt=0,blanks=0,dms=0,dn=0;
+  for(var i=0;i<times.length;i++){
+    await grab(v,ctx,c,times[i]);
     try{var d=ctx.getImageData(0,0,Math.min(c.width,80),Math.min(c.height,60)).data;var s0=0,n0=0;
       for(var z=0;z<d.length;z+=40){s0+=d[z];n0++}
-      if(n0){sum+=s0/n0;cnt++}}catch(e){}
+      if(n0){var m0=s0/n0;sum+=m0;cnt++;if(m0<6)blanks++}}catch(e){}
     normFrame(ctx,c,1);
-    var ps=[];
+    var ps=[],_d0=(window.performance&&performance.now)?performance.now():Date.now();
     try{ps=await det.estimatePoses(c,{maxPoses:1,flipHorizontal:false})}catch(e){}
+    var _d1=((window.performance&&performance.now)?performance.now():Date.now())-_d0;
+    if(dn>0)dms+=_d1;dn++;
     var kp=(ps&&ps[0])?ps[0].keypoints:null;
     var n=kpCount(kp,0.15);
-    if(n<5){
+    var gains=[1.6,2.6];
+    for(var gi=0;gi<gains.length&&n<5;gi++){
       try{ctx.drawImage(v,0,0,c.width,c.height)}catch(e){}
-      normFrame(ctx,c,1.7);
+      normFrame(ctx,c,gains[gi]);
       var ps2=[];
       try{ps2=await det.estimatePoses(c,{maxPoses:1,flipHorizontal:false})}catch(e){}
       var kp2=(ps2&&ps2[0])?ps2[0].keypoints:null;
@@ -273,7 +408,7 @@ async function probeAt(det,v,ctx,c,times){
     }
     if(n>best){best=n;bestT=times[i]}
   }
-  return {best:best,t:bestT,mean:cnt?sum/cnt:0};
+  return {best:best,t:bestT,mean:cnt?sum/cnt:0,blank:cnt?blanks/cnt:0,msPer:dn?dms/dn:200};
 }
 async function loadDetector(backend){
   var waited=0;
@@ -282,58 +417,109 @@ async function loadDetector(backend){
   if(backend&&tf.setBackend){try{await tf.setBackend(backend);await tf.ready()}catch(e){}}
   if(S.detector&&S.detBackend===(tf.getBackend?tf.getBackend():''))return S.detector;
   S.detector=await poseDetection.createDetector(poseDetection.SupportedModels.MoveNet,{
-    modelType:'SinglePose.Lightning',enableSmoothing:true,minPoseScore:0.2});
+    modelType:'MultiPose.Lightning',enableSmoothing:false,minPoseScore:0.2});
   S.detBackend=tf.getBackend?tf.getBackend():'';
   return S.detector;
 }
 async function run(){
   screenAnalysing();
+  var T0=(window.performance&&performance.now)?performance.now():Date.now();
+  function now(){return (window.performance&&performance.now)?performance.now():Date.now()}
+  function mark(extra){try{window.__perf=Object.assign({ms:Math.round(now()-T0),frames:S.samples?S.samples.length:0,fps:S.fps,backend:(window.tf&&tf.getBackend)?tf.getBackend():'?'},extra||{})}catch(e){}}
+  var BUDGET=14000;
   try{
     prog(.02,'بجهز الأدوات…');
-    var det=await loadDetector('webgl');
+    S.detector=null;S.detBackend=null;S.censusDet=null;
+    var cachedBefore=0;
+    try{if(window.caches){var cc=await caches.open('forma-model-v1');cachedBefore=(await cc.keys()).length}}catch(e){}
+    var TM0=now();
+    var wantCpu=false;try{wantCpu=sessionStorage.getItem('forma_be')==='cpu'}catch(e){}
+    var det=await loadDetector(wantCpu?'cpu':'webgl');
+    var cdet=null;try{cdet=await censusDetector()}catch(e){}
+    S.tModel=Math.round(now()-TM0);
     var v=S.video;
-    var maxW=480,sc=Math.min(1,maxW/(v.videoWidth||720));
-    var W=Math.round((v.videoWidth||720)*sc),H=Math.round((v.videoHeight||1280)*sc);
-    var c=document.createElement('canvas');c.width=W;c.height=H;
-    var ctx=c.getContext('2d');
-    var end=Math.min(S.dur,12)-0.03,times=[];
-    for(var t=0.08;t<end;t+=1/S.fps)times.push(t);
-    prog(.04,'بتأكد إنك باين في الفيديو…');
-    var early=[0.1,0.6,1.1,1.6,2.2,2.8,3.4].filter(function(x){return x<end});
-    var late=[4.5,5.2,6.0,6.8,7.6,8.4].filter(function(x){return x<end});
-    var pr=await probeAt(det,v,ctx,c,early);
-    if(pr.best<5){
-      prog(.06,'بجرب وضع تحليل تاني…');
-      det=await loadDetector('cpu');
-      pr=await probeAt(det,v,ctx,c,early);
+    var fw=v.videoWidth||720,fh=v.videoHeight||1280;
+    var end=Math.min(S.dur,12)-0.03;
+    var N=(end>9)?12:10;
+    var times=[];
+    for(var ti=0;ti<N;ti++)times.push(0.1+(Math.max(0.4,end-0.2))*ti/(N-1));
+    S.fps=(N-1)/Math.max(0.4,end-0.2);
+    var AC=document.createElement('canvas');
+    var ctx=AC.getContext('2d');
+    function fit(cr){
+      var w=320,h=Math.round(w*cr.h/cr.w);
+      if(h>520){h=520;w=Math.round(h*cr.w/cr.h)}
+      AC.width=w;AC.height=h;
     }
-    if(pr.best<5&&late.length){
-      var pr2=await probeAt(det,v,ctx,c,late);
-      if(pr2.best>pr.best)pr=pr2;
+    var samples=[],tDet=0,tCap=0,crop=null,lost=0,censusN=0;
+    prog(.04,'بشغّل الفيديو وباخد الفريمات…');
+    var cap0=now(),det0=0;
+    await capturePlay(v,ctx,AC,times,async function(t){
+      var d0=now();
+      if(!crop&&cdet){try{var b0=await census(v,cdet);censusN++;if(b0)crop=cropFor(b0,fw,fh,1.9)}catch(e){}}
+      var cr=crop||{x:0,y:0,w:fw,h:fh};
+      fit(cr);
+      try{ctx.drawImage(v,cr.x,cr.y,cr.w,cr.h,0,0,AC.width,AC.height)}catch(e){}
+      normFrame(ctx,AC,1);
+      var poses=[];try{poses=await det.estimatePoses(AC,{maxPoses:1,flipHorizontal:false})}catch(e){}
+      var kp=(poses&&poses[0])?poses[0].keypoints:null;
+      var mapped=null;
+      if(kp&&kpCount(kp,0.2)>=4){
+        var sx=cr.w/AC.width,sy=cr.h/AC.height;
+        mapped=kp.map(function(k){return {x:cr.x+k.x*sx,y:cr.y+k.y*sy,score:k.score,name:k.name}});
+        var bb=poseBox(mapped);
+        if(bb){crop=cropFor(bb,fw,fh,1.9);lost=0}
+      }else{
+        lost++;
+        if(lost>=2&&cdet){try{var b2=await census(v,cdet);censusN++;if(b2){crop=cropFor(b2,fw,fh,1.9);lost=0}}catch(e){}}
+      }
+      det0+=now()-d0;
+      samples.push({t:t,kp:mapped});
+      prog(.05+.9*Math.min(1,samples.length/times.length),'بيحلل '+samples.length+' من '+times.length+'…');
+    });
+    tCap=now()-cap0-det0;tDet+=det0;
+    var withPerson=samples.filter(function(x){return x.kp}).length;
+    if(withPerson<1&&cdet){
+      // last resort: whole-frame census pass at higher resolution on the same frames
+      prog(.07,'بحاول تاني…');
+      var sc2=Math.min(1,480/fw);
+      crop=null;
+      for(var q=0;q<times.length&&q<6;q++){
+        await grab(v,ctx,AC,times[q]);
+        try{var bb2=await census(v,cdet);censusN++;if(bb2)crop=cropFor(bb2,fw,fh,1.9)}catch(e){}
+        if(!crop)continue;
+        fit(crop);
+        try{ctx.drawImage(v,crop.x,crop.y,crop.w,crop.h,0,0,AC.width,AC.height)}catch(e){}
+        normFrame(ctx,AC,1);
+        var pz=[];try{pz=await det.estimatePoses(AC,{maxPoses:1,flipHorizontal:false})}catch(e){}
+        var kz=(pz&&pz[0])?pz[0].keypoints:null;
+        if(kz&&kpCount(kz,0.2)>=4){
+          var sx2=crop.w/AC.width,sy2=crop.h/AC.height;
+          samples.push({t:times[q],kp:kz.map(function(k){return {x:crop.x+k.x*sx2,y:crop.y+k.y*sy2,score:k.score,name:k.name}})});
+        }
+      }
+      samples.sort(function(a,b){return a.t-b.t});
+      withPerson=samples.filter(function(x){return x.kp}).length;
     }
-    if(pr.best<5){
-      if(pr.mean<8)screenError('الفيديو مش واضح','الفيديو طالع فاضي أو غامق أوي — جرّب تصوّر في مكان مضيء وجسمك كامل في الكادر.');
-      else screenError('مش شايفك في الفيديو','دورت على جسمك في الفيديو كله ومالقيتوش واضح (لقيته في '+Math.round(pr.best/12*100)+'٪ من التفاصيل بس). قرّب الكاميرا شوية، حسّن الإضاءة، وخلي جسمك كله في الكادر — وجرّب تاني.');
+    var isCpu=(window.tf&&tf.getBackend)?tf.getBackend()==='cpu':false;
+    S.samples=samples;S.W=fw;S.H=fh;
+    if(withPerson<1){
+      mark({probe:0,ok:false,tModel:S.tModel,cpu:isCpu,modelCached:cachedBefore>0,tCap:Math.round(tCap),tDet:Math.round(tDet)});
+      if(navigator&&navigator.onLine===false)screenOffline();
+      else screenError('مش شايف جسم في الفيديو','مفيش جسم واضح في الفيديو كله. صوّر بحيث جسمك يبان كامل وإضاءة أحسن، وجرّب تاني.');
       return;
     }
-    var samples=[];
-    for(var i=0;i<times.length;i++){
-      await seek(v,times[i]);
-      ctx.drawImage(v,0,0,W,H);
-      normFrame(ctx,c,1);
-      var poses=[];
-      try{poses=await det.estimatePoses(c,{maxPoses:1,flipHorizontal:false})}catch(e){}
-      samples.push({t:times[i],kp:(poses&&poses[0])?poses[0].keypoints:null});
-      prog(.05+.9*(i+1)/times.length,'بحلل الحركة… '+Math.round((i+1)/times.length*100)+'%');
-    }
-    S.samples=samples;S.W=W;S.H=H;
-    var res=analyse(samples,W,H,S.fam);
+    var res=analyse(samples,fw,fh,S.fam);
     S.result=res;
+    mark({probe:withPerson,ok:!res.fail,tModel:S.tModel,cpu:isCpu,modelCached:cachedBefore>0,tCap:Math.round(tCap),tDet:Math.round(tDet),census:censusN});
+    diagSet();
     if(res.fail){screenError(res.title,res.msg);return}
     screenResult(res);
   }catch(e){
-    if(e&&e.message==='tools')screenError('مش قادر أجهز الأدوات','اتأكد إن النت شغال وجرّب تاني.');
-    else screenError('حصلت مشكلة','جرّب فيديو تاني — لو الموضوع اتكرر قوللي. ('+String(e&&e.message||'').slice(0,60)+')');
+    var emsg=String(e&&e.message||'');
+    var netFail=(emsg==='tools')||(navigator&&navigator.onLine===false)||/network|fetch|Failed|Load|import|CORS/i.test(emsg);
+    if(netFail)screenOffline();
+    else screenError('حصلت مشكلة','جرّب فيديو تاني — لو الموضوع اتكرر قوللي. ('+emsg.slice(0,60)+')');
   }
 }
 
@@ -370,7 +556,7 @@ function analyse(samples,W,H,fam){
       wristX:(lw&&rw)?(lw.x+rw.x)/2:(lw?lw.x:(rw?rw.x:null)),
       shoulderSpan:(ls&&rs)?Math.abs(ls.x-rs.x):null});
   }
-  if(frames.length<samples.length*0.25||frames.length<8)
+  if(frames.length<Math.min(2,samples.length))
     return {fail:true,title:'مش قادر أتابع جسمك',msg:'شفتك في أول الفيديو بس ضعت في الكادر بعد كده — خلي جسمك كله في الصورة من غير ما تخرج، وجرّب تاني.'};
   var torsoLen=median(frames.map(function(f){return f.shY!=null?Math.abs(f.hipY-f.shY):null}))||(H*0.3);
   var span=median(frames.map(function(f){return f.shoulderSpan}))||0;
@@ -389,21 +575,38 @@ function analyse(samples,W,H,fam){
     }
     key=bestK;
   }
-  var raw=smooth(frames.map(function(f){return f[key]}),2);
+  var series=frames.map(function(f){return f[key]});
+  var raw=(frames.length>=20)?smooth(series,2):series;
   var lo=fam==='squat'?145:(fam==='hinge'?150:(fam==='elbow'?150:150));
+  var vals=raw.filter(function(v){return v!=null});
+  var vmin=vals.length?Math.min.apply(null,vals):null;
+  var vmax=vals.length?Math.max.apply(null,vals):null;
+  var range=(vmin!=null&&vmax!=null)?(vmax-vmin):0;
   var mins=[];
-  for(var i=1;i<raw.length-1;i++){
-    if(raw[i]==null||raw[i-1]==null||raw[i+1]==null)continue;
-    if(raw[i]<=raw[i-1]&&raw[i]<=raw[i+1]&&raw[i]<lo){
-      if(mins.length&&frames[i].t-frames[mins[mins.length-1]].t<0.7){if(raw[i]<raw[mins[mins.length-1]])mins[mins.length-1]=i}
-      else mins.push(i);
+  if(range>=10&&vals.length>=3){
+    var lowT=vmin+0.30*range,highT=vmin+0.70*range;
+    var armed=false;
+    for(var i=0;i<raw.length;i++){
+      var v=raw[i];if(v==null)continue;
+      if(v<=lowT){
+        if(!armed){armed=true;mins.push(i)}
+        else if(raw[mins[mins.length-1]]!=null&&v<raw[mins[mins.length-1]])mins[mins.length-1]=i;
+      }else if(armed&&v>=highT){
+        armed=false;
+      }
     }
+  }
+  var approx=false;
+  if(!mins.length&&range>=10){
+    var mi=0;for(var q=0;q<raw.length;q++){if(raw[q]!=null&&(raw[mi]==null||raw[q]<raw[mi]))mi=q}
+    mins=[mi];approx=true;
   }
   res.reps=mins.length;
   if(fam==='generic')res.generic=true;
   if(!mins.length){
     if(fam==='generic'){flowGeneric(frames,res,personH,H);return finish(res)}
-    return {fail:true,title:'مشفتش ولا لفة كاملة',msg:'صوّر لفة كاملة من أول الحركة لآخرها وجرّب تاني — ٣ لفات أحسن.'};
+    if(range<10)return {fail:true,title:'مش قادر أعدّ اللفات',msg:'مفيش حركة واضحة في الفيديو أقدر أعدّها. صوّر من الجنب أو من قدام، وخلي الحركة كاملة من أولها لآخرها.'};
+    return {fail:true,title:'مش قادر أعدّ اللفات',msg:'في حركة في الفيديو بس مش واضحة كفاية لعدّ اللفات. قرّب الكاميرا شوية وصوّر الحركة كاملة.'};
   }
   var desc=[],asym=[],bounce=0;
   for(var r=0;r<mins.length;r++){
@@ -435,6 +638,7 @@ function analyse(samples,W,H,fam){
     else add(res,'good','إيقاعك مظبوط','الحركة بتاخد '+avg.toFixed(1)+' ثانية — كده تمام.');
   }
   if(bounce>0)add(res,'warn','في نطة في آخر الحركة','قف لحظة في آخر الحركة وبعدين ارجع — مفيش ارتداد.',7);
+  if(approx)add(res,'warn','عدّ اللفات تقديري','الحركة سريعة في الفيديو — لو العدّ مش مظبوط صوّر من الجنب وخلي الحركة أبطأ.',2);
   if(res.reps<3)add(res,'warn','لفات قليلة','اعمل ٣ لفات على الأقل عشان الحكم يبقى أدق.',4);
   if(personH/H<0.22)add(res,'warn','بعيد عن الكاميرا','قرّب التليفون شوية عشان أشوف جسمك أوضح.',4);
   var am=mx(asym);
@@ -624,7 +828,8 @@ function screenResult(res){
   h+='<div class="card"><h2>الفيديو اللي اتحلل</h2><div class="overlay"><video id="ov" src="'+S.video.src+'" muted loop playsinline></video><canvas id="oc"></canvas></div>'+
     '<div class="cap">ده اللي شافه التحليل — الخطوط على جسمك.</div></div>';
   h+='<div class="row2"><button class="btn" id="again">جرّب فيديو تاني</button><button class="btn ghost" id="pick">تمرين تاني</button></div>';
-  APP.innerHTML=h;
+  APP.innerHTML=h+'<div id="diag" style="text-align:center;font-size:10.5px;color:#6f6f76;margin:8px 12px 0;line-height:1.6;direction:ltr"></div>';
+  diagSet();
   $('#again').onclick=function(){screenGuide()};
   $('#pick').onclick=function(){screenPick()};
   var v=$('#ov'),cv=$('#oc');
@@ -681,7 +886,14 @@ $('#bk').onclick=function(){
   try{parent.postMessage({type:'forma-analysis-exit'},'*')}catch(e){history.back()}
 };
 if(!/embed/.test(location.search)){/* فتح مباشر: زرار الرجوع يرجع للرئيسية */}
-screenPick();
+function boot(){
+  if(navigator&&navigator.onLine===false){screenOffline();return}
+  screenPick();
+  setTimeout(function(){try{if(!S.detector)loadDetector().catch(function(){})}catch(e){}},80);
+}
+window.addEventListener('offline',function(){try{if(!S.detector&&S.phase!=='result')screenOffline()}catch(e){}});
+window.addEventListener('online',function(){try{if(S.phase==='offline'){S.detector=null;S.detBackend=null;boot()}}catch(e){}});
+boot();
 </script>
 </body>
 </html>
