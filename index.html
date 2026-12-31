@@ -241,7 +241,9 @@ function screenOffline(){
 function screenError(title,msg){
   S.phase='error';SUB.textContent='محتاج فيديو تاني';
   APP.innerHTML='<div class="card err"><div class="eic">◍</div><b>'+title+'</b><p>'+msg+'</p>'+
-    '<div class="row2"><button class="btn" id="re">جرّب فيديو تاني</button><button class="btn ghost" id="pick2">تمرين تاني</button></div></div>';
+    '<div class="row2"><button class="btn" id="re">جرّب فيديو تاني</button><button class="btn ghost" id="pick2">تمرين تاني</button></div></div>'+
+    '<div id="diag" style="text-align:center;font-size:10.5px;color:#6f6f76;margin:8px 12px 0;line-height:1.6;direction:ltr"></div>';
+  diagSet();
   $('#re').onclick=function(){screenGuide()};
   $('#pick2').onclick=function(){screenPick()};
 }
@@ -297,64 +299,6 @@ async function grab(v,ctx,c,t){
     try{ctx.drawImage(v,0,0,c.width,c.height)}catch(e){}
   }
 }
-function poseBox(kp){
-  var xs=[],ys=[];
-  for(var i=5;i<17;i++){var k=kp&&kp[i];if(k&&(k.score===undefined||k.score>0.25)){xs.push(k.x);ys.push(k.y)}}
-  if(xs.length<4)return null;
-  var minx=Math.min.apply(null,xs),maxx=Math.max.apply(null,xs),miny=Math.min.apply(null,ys),maxy=Math.max.apply(null,ys);
-  return {x:(minx+maxx)/2,y:(miny+maxy)/2,w:maxx-minx,h:maxy-miny,area:(maxx-minx)*(maxy-miny),n:xs.length};
-}
-function censusDetector(backend){
-  if(S.censusDet)return S.censusDet;
-  return poseDetection.createDetector(poseDetection.SupportedModels.MoveNet,{modelType:'MultiPose.Lightning',enableSmoothing:false,minPoseScore:0.2}).then(function(d){S.censusDet=d;return d});
-}
-async function census(v,det){
-  var fw=v.videoWidth||720,fh=v.videoHeight||1280;
-  var cw=480,sc=cw/fw;
-  var cc=document.createElement('canvas');cc.width=cw;cc.height=Math.round(fh*sc);
-  var cx=cc.getContext('2d');
-  try{cx.drawImage(v,0,0,cc.width,cc.height)}catch(e){return null}
-  var poses=[];try{poses=await det.estimatePoses(cc,{maxPoses:4,flipHorizontal:false})}catch(e){}
-  var best=null,bestS=-1;
-  for(var i=0;i<poses.length;i++){
-    var b=poseBox(poses[i].keypoints);if(!b)continue;
-    var nx=b.x/cc.width,ny=b.y/cc.height;
-    var centr=1-Math.min(1,Math.sqrt((nx-0.5)*(nx-0.5)+(ny-0.5)*(ny-0.5))*2);
-    var score=(b.area/(cc.width*cc.height))*2.4+centr*0.6;
-    if(score>bestS){bestS=score;best={x:b.x/sc,y:b.y/sc,w:b.w/sc,h:b.h/sc}}
-  }
-  return best;
-}
-function cropFor(box,fw,fh,pad){
-  var b=box;
-  if(!b)return {x:0,y:0,w:fw,h:fh};
-  pad=pad||2.0;
-  var w=Math.min(fw,Math.max(b.w*pad,fw*0.30));
-  var h=Math.min(fh,Math.max(b.h*pad,fh*0.38));
-  if(w/h<0.55){w=Math.min(fw,h*0.55)}
-  var x=Math.max(0,Math.min(fw-w,b.x-w/2));
-  var y=Math.max(0,Math.min(fh-h,b.y-h/2));
-  return {x:x,y:y,w:w,h:h};
-}
-function pickPerson(poses,prev,W,H){
-  if(!poses||!poses.length)return {kp:null,prev:prev};
-  var best=null,bestS=-1,bestB=null;
-  var diag=Math.sqrt(W*W+H*H)||1;
-  for(var i=0;i<poses.length;i++){
-    var kp=poses[i].keypoints;var b=poseBox(kp);if(!b)continue;
-    var cx=b.x/W,cy=b.y/H;
-    var centr=1-Math.min(1,Math.sqrt((cx-0.5)*(cx-0.5)+(cy-0.5)*(cy-0.5))*2);
-    var sc=(b.area/(W*H))*2.2+centr*0.6;
-    if(prev){
-      var d=Math.sqrt((b.x-prev.x)*(b.x-prev.x)+(b.y-prev.y)*(b.y-prev.y))/diag;
-      if(d<0.22)sc+=0.9;
-      else if(d<0.40)sc+=0.25;
-    }
-    if(sc>bestS){bestS=sc;best=kp;bestB=b}
-  }
-  return {kp:best,prev:bestB||prev};
-}
-
 async function capturePlay(v,ctx,c,times,onFrame){
   var i=0;
   try{
@@ -417,7 +361,7 @@ async function loadDetector(backend){
   if(backend&&tf.setBackend){try{await tf.setBackend(backend);await tf.ready()}catch(e){}}
   if(S.detector&&S.detBackend===(tf.getBackend?tf.getBackend():''))return S.detector;
   S.detector=await poseDetection.createDetector(poseDetection.SupportedModels.MoveNet,{
-    modelType:'MultiPose.Lightning',enableSmoothing:false,minPoseScore:0.2});
+    modelType:'SinglePose.Lightning',enableSmoothing:true,minPoseScore:0.2});
   S.detBackend=tf.getBackend?tf.getBackend():'';
   return S.detector;
 }
@@ -426,92 +370,83 @@ async function run(){
   var T0=(window.performance&&performance.now)?performance.now():Date.now();
   function now(){return (window.performance&&performance.now)?performance.now():Date.now()}
   function mark(extra){try{window.__perf=Object.assign({ms:Math.round(now()-T0),frames:S.samples?S.samples.length:0,fps:S.fps,backend:(window.tf&&tf.getBackend)?tf.getBackend():'?'},extra||{})}catch(e){}}
-  var BUDGET=14000;
+  var BUDGET=9000;
   try{
     prog(.02,'بجهز الأدوات…');
-    S.detector=null;S.detBackend=null;S.censusDet=null;
+    S.detector=null;S.detBackend=null;
     var cachedBefore=0;
     try{if(window.caches){var cc=await caches.open('forma-model-v1');cachedBefore=(await cc.keys()).length}}catch(e){}
     var TM0=now();
     var wantCpu=false;try{wantCpu=sessionStorage.getItem('forma_be')==='cpu'}catch(e){}
     var det=await loadDetector(wantCpu?'cpu':'webgl');
-    var cdet=null;try{cdet=await censusDetector()}catch(e){}
     S.tModel=Math.round(now()-TM0);
     var v=S.video;
-    var fw=v.videoWidth||720,fh=v.videoHeight||1280;
+    var maxW=192,sc=Math.min(1,maxW/(v.videoWidth||720));
+    var W=Math.round((v.videoWidth||720)*sc),H=Math.round((v.videoHeight||1280)*sc);
+    var c=document.createElement('canvas');c.width=W;c.height=H;
+    var ctx=c.getContext('2d');
     var end=Math.min(S.dur,12)-0.03;
     var N=(end>9)?12:10;
     var times=[];
     for(var ti=0;ti<N;ti++)times.push(0.1+(Math.max(0.4,end-0.2))*ti/(N-1));
     S.fps=(N-1)/Math.max(0.4,end-0.2);
-    var AC=document.createElement('canvas');
-    var ctx=AC.getContext('2d');
-    function fit(cr){
-      var w=320,h=Math.round(w*cr.h/cr.w);
-      if(h>520){h=520;w=Math.round(h*cr.w/cr.h)}
-      AC.width=w;AC.height=h;
-    }
-    var samples=[],tDet=0,tCap=0,crop=null,lost=0,censusN=0;
-    prog(.04,'بشغّل الفيديو وباخد الفريمات…');
-    var cap0=now(),det0=0;
-    await capturePlay(v,ctx,AC,times,async function(t){
-      var d0=now();
-      if(!crop&&cdet){try{var b0=await census(v,cdet);censusN++;if(b0)crop=cropFor(b0,fw,fh,1.9)}catch(e){}}
-      var cr=crop||{x:0,y:0,w:fw,h:fh};
-      fit(cr);
-      try{ctx.drawImage(v,cr.x,cr.y,cr.w,cr.h,0,0,AC.width,AC.height)}catch(e){}
-      normFrame(ctx,AC,1);
-      var poses=[];try{poses=await det.estimatePoses(AC,{maxPoses:1,flipHorizontal:false})}catch(e){}
-      var kp=(poses&&poses[0])?poses[0].keypoints:null;
-      var mapped=null;
-      if(kp&&kpCount(kp,0.2)>=4){
-        var sx=cr.w/AC.width,sy=cr.h/AC.height;
-        mapped=kp.map(function(k){return {x:cr.x+k.x*sx,y:cr.y+k.y*sy,score:k.score,name:k.name}});
-        var bb=poseBox(mapped);
-        if(bb){crop=cropFor(bb,fw,fh,1.9);lost=0}
-      }else{
-        lost++;
-        if(lost>=2&&cdet){try{var b2=await census(v,cdet);censusN++;if(b2){crop=cropFor(b2,fw,fh,1.9);lost=0}}catch(e){}}
-      }
-      det0+=now()-d0;
-      samples.push({t:t,kp:mapped});
-      prog(.05+.9*Math.min(1,samples.length/times.length),'بيحلل '+samples.length+' من '+times.length+'…');
-    });
-    tCap=now()-cap0-det0;tDet+=det0;
-    var withPerson=samples.filter(function(x){return x.kp}).length;
-    if(withPerson<1&&cdet){
-      // last resort: whole-frame census pass at higher resolution on the same frames
-      prog(.07,'بحاول تاني…');
-      var sc2=Math.min(1,480/fw);
-      crop=null;
-      for(var q=0;q<times.length&&q<6;q++){
-        await grab(v,ctx,AC,times[q]);
-        try{var bb2=await census(v,cdet);censusN++;if(bb2)crop=cropFor(bb2,fw,fh,1.9)}catch(e){}
-        if(!crop)continue;
-        fit(crop);
-        try{ctx.drawImage(v,crop.x,crop.y,crop.w,crop.h,0,0,AC.width,AC.height)}catch(e){}
-        normFrame(ctx,AC,1);
-        var pz=[];try{pz=await det.estimatePoses(AC,{maxPoses:1,flipHorizontal:false})}catch(e){}
-        var kz=(pz&&pz[0])?pz[0].keypoints:null;
-        if(kz&&kpCount(kz,0.2)>=4){
-          var sx2=crop.w/AC.width,sy2=crop.h/AC.height;
-          samples.push({t:times[q],kp:kz.map(function(k){return {x:crop.x+k.x*sx2,y:crop.y+k.y*sy2,score:k.score,name:k.name}})});
+    var samples=[],tDet=0,tCap=0,passes=0;
+    async function pass(detector,label){
+      samples=[];
+      var cap0=now(),det0=0;
+      await capturePlay(v,ctx,c,times,async function(t){
+        var d0=now();
+        normFrame(ctx,c,1);
+        var poses=[];try{poses=await detector.estimatePoses(c,{maxPoses:1,flipHorizontal:false})}catch(e){}
+        var kp=(poses&&poses[0])?poses[0].keypoints:null;
+        if(kpCount(kp,0.15)<4){
+          try{ctx.drawImage(v,0,0,c.width,c.height)}catch(e){}
+          normFrame(ctx,c,2.0);
+          var ps2=[];try{ps2=await detector.estimatePoses(c,{maxPoses:1,flipHorizontal:false})}catch(e){}
+          var kp2=(ps2&&ps2[0])?ps2[0].keypoints:null;
+          if(kpCount(kp2,0.12)>kpCount(kp,0.15))kp=kp2;
         }
+        det0+=now()-d0;
+        samples.push({t:t,kp:kp});
+        prog(.05+.9*Math.min(1,samples.length/times.length),'بيحلل '+(samples.length)+' من '+times.length+'…');
+      });
+      tCap=now()-cap0-det0;tDet+=det0;passes++;
+    }
+    function persons(){
+      var n=0;
+      for(var i=0;i<samples.length;i++){if(kpCount(samples[i].kp,0.15)>=4)n++}
+      return n;
+    }
+    prog(.04,'بشغّل الفيديو وباخد الفريمات…');
+    await pass(det,'webgl');
+    if(persons()<2){
+      prog(.06,'بجرب وضع تحليل تاني…');
+      det=await loadDetector('cpu');
+      try{sessionStorage.setItem('forma_be','cpu')}catch(e){}
+      await pass(det,'cpu');
+    }
+    if(samples.length<2){
+      // fallback: seek capture
+      samples=[];
+      for(var i2=0;i2<times.length;i2++){
+        await grab(v,ctx,c,times[i2]);
+        normFrame(ctx,c,1);
+        var pz=[];try{pz=await det.estimatePoses(c,{maxPoses:1,flipHorizontal:false})}catch(e){}
+        samples.push({t:times[i2],kp:(pz&&pz[0])?pz[0].keypoints:null});
+        prog(.05+.9*((i2+1)/times.length),'بيحلل '+(i2+1)+' من '+times.length+'…');
       }
-      samples.sort(function(a,b){return a.t-b.t});
-      withPerson=samples.filter(function(x){return x.kp}).length;
     }
     var isCpu=(window.tf&&tf.getBackend)?tf.getBackend()==='cpu':false;
-    S.samples=samples;S.W=fw;S.H=fh;
-    if(withPerson<1){
-      mark({probe:0,ok:false,tModel:S.tModel,cpu:isCpu,modelCached:cachedBefore>0,tCap:Math.round(tCap),tDet:Math.round(tDet)});
+    if(persons()<1){
+      mark({probe:0,ok:false,tModel:S.tModel,cpu:isCpu,modelCached:cachedBefore>0,tCap:Math.round(tCap),tDet:Math.round(tDet)});diagSet();
       if(navigator&&navigator.onLine===false)screenOffline();
-      else screenError('مش شايف جسم في الفيديو','مفيش جسم واضح في الفيديو كله. صوّر بحيث جسمك يبان كامل وإضاءة أحسن، وجرّب تاني.');
+      else screenError('الفيديو مش واضح','صوّر بإضاءة أحسن وخلي جسمك كامل في الكادر، وجرب تاني.');
       return;
     }
-    var res=analyse(samples,fw,fh,S.fam);
+    S.samples=samples;S.W=W;S.H=H;
+    var res=analyse(samples,W,H,S.fam);
     S.result=res;
-    mark({probe:withPerson,ok:!res.fail,tModel:S.tModel,cpu:isCpu,modelCached:cachedBefore>0,tCap:Math.round(tCap),tDet:Math.round(tDet),census:censusN});
+    mark({probe:persons(),ok:!res.fail,tModel:S.tModel,cpu:isCpu,modelCached:cachedBefore>0,tCap:Math.round(tCap),tDet:Math.round(tDet),passes:passes});
     diagSet();
     if(res.fail){screenError(res.title,res.msg);return}
     screenResult(res);
@@ -556,7 +491,7 @@ function analyse(samples,W,H,fam){
       wristX:(lw&&rw)?(lw.x+rw.x)/2:(lw?lw.x:(rw?rw.x:null)),
       shoulderSpan:(ls&&rs)?Math.abs(ls.x-rs.x):null});
   }
-  if(frames.length<Math.min(2,samples.length))
+  if(frames.length<samples.length*0.25||frames.length<Math.min(4,samples.length))
     return {fail:true,title:'مش قادر أتابع جسمك',msg:'شفتك في أول الفيديو بس ضعت في الكادر بعد كده — خلي جسمك كله في الصورة من غير ما تخرج، وجرّب تاني.'};
   var torsoLen=median(frames.map(function(f){return f.shY!=null?Math.abs(f.hipY-f.shY):null}))||(H*0.3);
   var span=median(frames.map(function(f){return f.shoulderSpan}))||0;
@@ -604,9 +539,9 @@ function analyse(samples,W,H,fam){
   res.reps=mins.length;
   if(fam==='generic')res.generic=true;
   if(!mins.length){
-    if(fam==='generic'){flowGeneric(frames,res,personH,H);return finish(res)}
-    if(range<10)return {fail:true,title:'مش قادر أعدّ اللفات',msg:'مفيش حركة واضحة في الفيديو أقدر أعدّها. صوّر من الجنب أو من قدام، وخلي الحركة كاملة من أولها لآخرها.'};
-    return {fail:true,title:'مش قادر أعدّ اللفات',msg:'في حركة في الفيديو بس مش واضحة كفاية لعدّ اللفات. قرّب الكاميرا شوية وصوّر الحركة كاملة.'};
+    flowGeneric(frames,res,personH,H);
+    add(res,'warn','مش قادر أعدّ اللفات','الفيديو فيه أكتر من حركة أو لقطات مختلفة، فمش قدرت أفصل لفات. صوّر تمرين واحد متصل لو عايز عدّ دقيق.',0);
+    return finish(res);
   }
   var desc=[],asym=[],bounce=0;
   for(var r=0;r<mins.length;r++){
